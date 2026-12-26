@@ -410,7 +410,7 @@ an extra "current" option rather than silently changing on load.
 - `CAMERA_INDEX=0` (DroidCam), `LIVENESS_THRESHOLD=0.35`, `OPERATOR_TOKEN` set,
   `DEBUG_SAVE_SNAPSHOTS=false`, `NOTIFY_EMAIL_ENABLED=true` with working SMTP.
 - `pytest tests -q`: 501 passed, 11 skipped, confirmed after every change above.
-- `git`: everything pushed to `origin/main` through commit `9bb5a0c`. Nothing local-only.
+- `git`: everything pushed to `origin/main` through the commit "Replace the tunable-settings text boxes with preset dropdowns". Nothing local-only.
 
 **To shut down cleanly after the pilot** (same rule as session 2 — a clean stop, not
 just closing windows or powering off): `Ctrl+C` the backend window, `Ctrl+C` the serial

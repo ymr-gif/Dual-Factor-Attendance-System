@@ -453,7 +453,7 @@ A4tech): 10.2 fps, detection 54 ms, 59 stale frames skipped in 10 s.
 `pytest tests`: 475 passed, 11 skipped (new `tests/test_camera_newest.py`).
 Still a fixed wait: each verdict comes `ASSOC_WINDOW_SEC` (4 s) after the tap; early bind
 (design-notes 5a) is not built.
-Phone offload (S24 over USB) is on hold: `docs/phone-offload.md`.
+Phone offload (S24 over USB) is on hold: `docs/notes/phone-offload.md`.
 
 **Enrollment stays out of the attendance data (18 Nov, Cabucos).** Tests on the
 desktop showed enrollment polluting the day's rows: the card tapped into Roster's New

@@ -1,6 +1,6 @@
 # Pilot on the Acer Nitro 5 (Windows 11): bring-up (18 Nov 2026)
 
-For the Claude CLI on the Nitro 5. Read `docs/pilot-macbook.md` first: its context,
+For the Claude CLI on the Nitro 5. Read `docs/notes/pilot-macbook.md` first: its context,
 rules, checks (section 4), tests T1 to T10 (section 5), findings outline (section 6),
 pre-pilot cleanup (section 7) and Live Feed glossary hold here too. This file only
 covers what differs on Windows. Code at `5aad152` or later.
@@ -99,7 +99,7 @@ Prefer the A4tech USB webcam (the camera the paper names) over a phone camera.
 `python -m pytest tests -q` (497 passed, 11 skipped on Linux, 18 Nov; report any
 Windows-only failure with its output). Then `pilot-macbook.md` sections 4 and 5
 (T1 to T10, liveness calibration). Write the findings to
-`docs/findings-2026-11-18-nitro.md` with the same outline.
+`docs/notes/findings-2026-11-18-nitro.md` with the same outline.
 
 Speed target: the `[perception]` line at 8 fps or more, lag not growing over 10 minutes,
 tap to verdict about 4 s.

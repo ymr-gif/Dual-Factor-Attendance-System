@@ -11,7 +11,7 @@ report each result to Cabucos. Code at `fbafb3e` or later.
   entrance, with an email to a guardian. The research paper lives in a separate,
   private repo; this repo is the code.
 - Pilot: Thursday 19 Nov 2026, Ledesco Campus, at least 30 participants, up to 3 hours.
-  Team on site: Cabucos (group leader), Loreno, Aragon.
+  Team on site: the three-person research team.
 - The Acer Nitro 5 is away, so the pilot runs on this MacBook (2 cores, CPU only).
   Measured 17 Nov: about 5 fps with a growing lag. Fixed 18 Nov (newest-frame reader,
   `55cae46`); not yet measured on the MacBook.
@@ -149,7 +149,7 @@ Liveness calibration (PC-025), after T1 to T10, in the pilot's lighting if possi
 
 ## 6. Record the results
 
-Write `docs/findings-2026-11-18-macbook.md` and commit it with a message like
+Write `docs/notes/findings-2026-11-18-macbook.md` and commit it with a message like
 "MacBook dry run 18 Nov: results". Use this outline:
 
 ```markdown
@@ -219,4 +219,4 @@ before entries start, keep the Live Feed visible to the operator.
 - fps under 3: close the dashboard camera tab, check nothing else uses the CPU.
 
 Background: `docs/build-log.md` (18 Nov entries), `docs/operations.md` (macOS),
-`docs/phone-offload.md` (on hold).
+`docs/notes/phone-offload.md` (on hold).

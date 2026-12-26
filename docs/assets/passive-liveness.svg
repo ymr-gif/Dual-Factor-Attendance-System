@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 500" role="img" aria-labelledby="t d" font-family="ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<title id="t">How the passive liveness score is made and tuned</title>
+<desc id="d">One camera frame gives two face crops, 2.7 times and 4.0 times the face box. Each goes to its own MiniFASNet model. The two softmax outputs are averaged into a live score from 0 to 1. An adjustable cutoff splits the scale into spoof and live.</desc>
+<style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.k{animation:k 6s ease-in-out infinite}@keyframes k{0%,100%{transform:translateX(-46px)}50%{transform:translateX(46px)}}
+@media (prefers-reduced-motion:reduce){.k{animation:none}}</style>
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#e5534b"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#3ddc97"/></linearGradient>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6ea8fe"/></marker>
+<g id="p"><path d="M-46 74c0-32 18-44 46-44s46 12 46 44z" fill="#3d5f96"/><ellipse rx="24" ry="30" fill="#dcae8c"/><path d="M-25-2c-3-27 10-37 25-37s28 10 25 37c-3-13-9-18-25-18s-22 5-25 18z" fill="#2a2320"/></g>
+<clipPath id="c1"><rect x="-44" y="-44" width="88" height="88" rx="8"/></clipPath></defs>
+<rect width="1280" height="500" rx="20" fill="#0f1727"/>
+<g fill="#17233a"><rect x="48" y="66" width="216" height="204" rx="14"/><rect x="592" y="62" width="250" height="88" rx="14"/><rect x="592" y="186" width="250" height="88" rx="14"/><rect x="956" y="112" width="276" height="112" rx="14"/></g>
+<use href="#p" transform="translate(156 160)"/><rect x="126" y="118" width="60" height="78" fill="none" stroke="#3ddc97" stroke-width="3"/>
+<g transform="translate(410 106)"><rect x="-44" y="-44" width="88" height="88" rx="8" fill="#22314d"/><g clip-path="url(#c1)"><use href="#p" transform="translate(0 2) scale(.98)"/></g></g>
+<g transform="translate(410 230)"><rect x="-44" y="-44" width="88" height="88" rx="8" fill="#22314d"/><g clip-path="url(#c1)"><use href="#p" transform="scale(.62)"/></g></g>
+<g fill="none" stroke="#6ea8fe" stroke-width="3" marker-end="url(#a)"><path d="M268 150L356 110"/><path d="M268 186L356 226"/><path d="M460 106H586"/><path d="M460 230H586"/><path d="M846 106L950 150"/><path d="M846 230L950 186"/></g>
+<g text-anchor="middle" fill="#f2f6ff" font-size="19" font-weight="600"><text x="156" y="300">One camera frame</text><text x="717" y="102">MiniFASNetV2</text><text x="717" y="226">MiniFASNetV1SE</text><text x="1094" y="162">Average of both</text></g>
+<g text-anchor="middle" fill="#a9b8d2" font-size="16"><text x="523" y="94">2.7x crop</text><text x="523" y="218">4.0x crop</text><text x="717" y="128">softmax</text><text x="717" y="252">softmax</text><text x="1094" y="190">live score, 0 to 1</text></g>
+<path d="M1094 228V318" fill="none" stroke="#6ea8fe" stroke-width="3" marker-end="url(#a)"/>
+<rect x="120" y="372" width="1040" height="22" rx="11" fill="url(#g)"/>
+<g class="k"><path d="M640 356v54" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="640" cy="383" r="15" fill="#fff"/><text x="640" y="342" text-anchor="middle" fill="#fff" font-size="19" font-weight="700">Cutoff you set</text></g>
+<g font-size="18" fill="#dfe8f8"><text x="120" y="426">0</text><text x="1160" y="426" text-anchor="end">1</text><text x="330" y="440" text-anchor="middle">Below: spoof, not counted, sent to review</text><text x="950" y="440" text-anchor="middle">At or above: treated as live</text></g>
+<text x="640" y="478" text-anchor="middle" fill="#a9b8d2" font-size="16">Illustration. The cutoff position is an example, not a calibrated value.</text>
+</svg>

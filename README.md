@@ -1,215 +1,259 @@
-# Dual-Factor Attendance System (nfc-scan)
+# S.A.F.E. Dual-Factor Attendance System
 
 [![CI](https://github.com/ymr-gif/Dual-Factor-Attendance-System/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ymr-gif/Dual-Factor-Attendance-System/actions/workflows/tests.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Attendance logging for a school guardpost. A student taps an NFC card on an RC522 reader, which
-says who they claim to be. A camera then checks that the face at the kiosk belongs to that student
-and is a live person, not a photo. A card UID on its own can be cloned or lent to a friend, so the
-face check is the second factor.
+**A school entrance that checks the card, the face and whether the person is really there.**
 
-**Status: research prototype, not production-ready.** It processes children's biometrics and the
-safeguards a real deployment needs are not finished. Read
-[Limits and next steps](#limits-and-next-steps) before putting real student data in it. The
-InsightFace `buffalo_l` face model it uses is licensed for non-commercial research only (see
-[`NOTICE`](NOTICE)).
+![A card tap, then a face match with a liveness check, then one logged verdict](docs/assets/live-authentication.svg)
 
-This repository holds the code: Arduino sketch, FastAPI backend, React operator UI and install
-scripts. The research proposal defense for the project (S.A.F.E.) is in
-[dual-factor-attendance-defense](https://github.com/ymr-gif/dual-factor-attendance-defense).
+An NFC card alone proves only that someone has the card. It can be lent to a friend or cloned.
+S.A.F.E. treats the tap as a claim of identity, then uses a camera to check that the student's own
+face is there, and scores whether it is a live face or a photo or screen. The student does nothing
+extra: no blinking, no turning, no second device.
 
-## How it works
+This is a working research prototype, built end to end: Arduino firmware, a FastAPI backend,
+computer vision models, Postgres and a React operator console.
 
-1. The Arduino sketch (`arduino/nfc_scan/`) reads the card UID and prints it over USB serial. It
-   makes no decision.
-2. `backend/serial_reader.py` forwards each UID to `POST /tap`.
-3. The backend (`backend/main.py`) looks the UID up in Postgres, checks the face with InsightFace
-   `buffalo_l` (cosine similarity against `FACE_THRESHOLD`, default 0.5) and liveness with
-   MiniFASNet, and writes one row to `attendance_logs` with a `status`. A face is stored as a
-   512-number embedding in `students.face_embedding` (pgvector). No photo is written to disk.
-4. Each result prints a console line, reaches the operator UI at `/app` over a WebSocket, and can
-   be emailed to the student's guardian.
-
-`PERCEPTION_ENABLED` chooses how the camera is used. On (the value in `.env.example` and in the
-installed services): a perception loop owns the camera and a matcher pairs each tap with a face
-seen within `ASSOC_WINDOW_SEC` (default 4 seconds) of it. For an enrolled card `/tap` answers
-`queued` and the verdict is logged when that window closes. Off (the code default, used by
-`make dev`): `/tap` captures a few frames itself and returns the verdict in its response.
-
-| Status | Written when |
+| | |
 |---|---|
-| `accepted` | Every factor that ran passed, or the matcher paired the tap with the enrolled face. |
-| `flagged` | A factor explicitly failed and `ENFORCE_2FA` is off. |
-| `rejected` | A factor explicitly failed and `ENFORCE_2FA` is on. |
-| `unverified` | Known card, but no factor could run (no camera, no enrolled face, no consent). |
-| `unregistered` | The card is not on the roster. |
+| **AI and vision** | InsightFace `buffalo_l` face recognition, MiniFASNet passive liveness, ONNX Runtime, OpenCV |
+| **Backend** | Python, FastAPI, WebSockets, Postgres 16 with pgvector |
+| **Frontend** | React, TypeScript, Vite |
+| **Hardware** | Arduino Uno, RC522 NFC reader, USB webcam |
+| **Delivery** | Docker Compose, systemd and launchd services, GitHub Actions |
 
-The matcher also writes `no_face` (the camera was watching and no face came within the tap's
-window), `mismatch` (a face scored below the threshold), `spoof` (the face matched but a calibrated
-liveness check said not live) and `tailgating` (a face with no tap to claim it). Every status name
-is a constant in `backend/decision.py`.
+**Jump to:** [Live authentication](#live-authentication) ·
+[Passive AI](#passive-ai-integration) · [Operator console](#operator-console) ·
+[Architecture](#architecture) · [Status and limits](#status-and-limits) · [Run it](#run-it)
 
-**What counts as present.** `accepted` and `flagged` count. `rejected`, `unverified`, `no_face`,
-`mismatch`, `spoof` and `tailgating` do not. Every tap that failed a check goes to the review queue
-(the Review page), and a tap an operator overrides there counts. The summary, the late flag and
-the check-in/check-out sessions all apply this one rule, `decision.counts_as_present()`.
+## Live authentication
 
-Both factors are required (PC-027, 16 Nov 2026). A factor that cannot run is stored as NULL, not
-as a failure, and the tap is logged `unverified`: recorded, not counted, no guardian message, and
-put in the review queue, where an operator override counts it. The guard writes the entry in the
-logbook. That includes a camera that is down: when no frame arrived during a tap's window, the
-tap is `unverified` and the backend also prints an `[ALERT]` line.
+The camera pipeline runs all the time, so a face is usually recognized before the card is tapped.
+For each tap, the matcher collects the faces seen within 4 seconds of it. It then pairs taps and
+faces as a group (Hungarian assignment), so two students arriving together are not matched in the
+order they happened to appear.
 
-## Install
+| What happened at the entrance | Verdict | Counts as present |
+|---|---|---|
+| Card and face belong to the same student | `accepted` | Yes |
+| The face does not match the card | `mismatch` | No, goes to review |
+| The face matches, but liveness scores below the cutoff | `spoof` | No, goes to review |
+| Card tapped, no face shown | `no_face` | No, goes to review |
+| Face seen, no card tapped | `tailgating` | No, goes to review |
+| Camera was down during the tap | `unverified` | No, goes to review |
+| Card was reported lost | `revoked` | No, goes to review |
+| Card is not on the roster | `unregistered` | No student to count |
 
-Needs Debian/Ubuntu or macOS with git, Docker, Node.js and Python 3.10 to 3.12.
+The `spoof` verdict needs a liveness cutoff to be set; see the next section. An operator can
+override a reviewed tap, and changes made in the console are written to an audit log.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/ymr-gif/Dual-Factor-Attendance-System/main/deploy/bootstrap.sh | bash
+The backend can also run without the continuous pipeline, checking a few frames per tap. That
+mode adds two statuses, `flagged` and `rejected`, explained in
+[`backend/decision.py`](backend/decision.py).
+
+## Passive AI integration
+
+A photo of an enrolled student can pass a face match, because it *is* their face. Passive liveness
+is the check aimed at that gap. It is called passive because it works from an ordinary camera
+frame and asks nothing of the person.
+
+![One frame becomes two crops, two models and one averaged score, compared with an adjustable cutoff](docs/assets/passive-liveness.svg)
+
+**How the score is made**
+
+1. **Detection.** InsightFace finds each face, and a tracker follows it from frame to frame.
+2. **Two views.** The face is cropped at 2.7 and 4.0 times its box. The wider crop lets the model
+   see the surroundings, where the edge of a phone or a sheet of paper would show.
+3. **Two models.** Each crop goes to its own MiniFASNet network, a small anti-spoofing model that
+   runs on a CPU.
+4. **One number.** The two outputs are averaged into a live score from 0 (spoof) to 1 (live).
+
+Recognition and liveness are the expensive steps, so they run once per tracked face and again only
+if the track was interrupted. Detection runs on every frame.
+
+**How it is tuned**
+
+The score is separate from the decision, so the strictness can change without touching code:
+
+- **Set the cutoff** on the Settings page or with `LIVENESS_THRESHOLD`. A higher cutoff is
+  stricter with photos and also more likely to turn away a real student. A saved change takes
+  effect within seconds.
+- **Look before choosing.** The Calibration panel shows how the logged scores are spread, and
+  `python -m backend.calibrate` prints the same data in a terminal.
+- **Start safely.** With no cutoff set, which is the default, scores are recorded but never block
+  anyone.
+
+![The Settings page: a histogram of liveness scores above the cutoff control](docs/assets/screenshot-tuning.png)
+
+*Demo data. These scores are made up to show the screen and are not test results.*
+
+**What is not proven yet.** The cutoff is tunable, not calibrated. This repository makes no claim
+about how many spoof attempts it catches; that needs labeled trials with real faces, printed
+photos and screens on the actual camera.
+
+## Operator console
+
+The dashboard shows the camera with tracked faces, each step of the current scan, the day's
+history and the live backend log.
+
+![The dashboard: camera view, scan steps, today's counts, history and live feed](docs/assets/screenshot-dashboard.png)
+
+*Demo data. The people are invented and the camera view is a drawing.*
+
+Other pages cover enrollment with guided capture, the review queue, the roster and lost cards,
+daily summaries, check-in and check-out sessions, a kiosk screen and the audit log.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  card([NFC card]) --> uno[RC522 + Arduino Uno]
+  uno -- USB serial --> reader[Serial reader]
+  reader -- POST /tap --> api[FastAPI backend]
+  cam([Webcam]) --> per[Perception loop<br/>detect, track, recognize, liveness]
+  api --> match[Tap-to-face matcher]
+  per --> match
+  match --> db[(Postgres + pgvector)]
+  match -- WebSocket --> ui[React console]
+  match --> mail[Guardian message queue]
 ```
 
-As with any `curl | bash`, read [`deploy/bootstrap.sh`](deploy/bootstrap.sh) first. It clones the
-repo to `~/nfc-scan` and runs `deploy/install.sh`, which writes `.env`, creates `.venv`, starts
-Postgres 16 with pgvector in Docker on port 5433, downloads the liveness models, builds the web UI,
-and registers the backend and the serial reader as auto-start services (systemd user units on
-Linux, launchd agents on macOS). Then open `http://localhost:8001/app/setup`.
+Some decisions behind it:
 
-From a checkout, `make appliance` runs the same installer and `make up` starts Postgres and the
-backend under Docker Compose instead. For development:
+- **Failures are named, not hidden.** A dead camera is not the same as a student who showed no
+  face, so the matcher counts the frames that arrived during each tap before choosing a verdict.
+- **Taps survive an outage.** If the backend is down, the serial reader saves taps to disk and
+  sends them again later.
+- **Messages do not slow the entrance.** Guardian email goes out in the background with a 60-second
+  deadline. The queue survives a restart, and a message already claimed is not sent again.
+- **Faces are stored as numbers.** The database holds a 512-number embedding, not a photo. One
+  debug switch, off by default, saves snapshots for testing.
+- **Privacy controls are in the code.** There is a consent gate, retention limits and an erase
+  function that also cleans the logs.
+
+The suite in [`tests/`](tests) has about 500 tests. It runs without a database, camera or model
+files, and GitHub Actions runs it with the frontend build on every push to `main`.
+
+### Where things are
+
+```text
+arduino/    Card reader firmware
+backend/    API, perception loop, matcher, face match, liveness, notifications
+frontend/   React operator console
+tests/      Test suite
+deploy/     Installer, services, backup and restore
+docs/       Design notes, runbooks and privacy
+```
+
+Good places to start reading: [`matcher.py`](backend/matcher.py),
+[`liveness.py`](backend/liveness.py), [`perception.py`](backend/perception.py) and
+[`decision.py`](backend/decision.py).
+
+## Status and limits
+
+A research prototype, not a finished product. It was built for a senior high school research study;
+the [proposal defense slides](https://github.com/ymr-gif/dual-factor-attendance-defense) are in a
+separate repository.
+
+**Checked on real hardware**
+
+- The full path from card tap to logged verdict.
+- Face match with one enrolled student: 0.86 for the right person, 0.018 for someone else, against
+  a cutoff of 0.5 ([record](docs/face-verification.md#verification-record)). That shows it works;
+  it is not an accuracy study.
+- Guardian email, sent through a real provider and received in three test inboxes.
+
+**Not done or not proven**
+
+- Liveness is not calibrated against labeled spoof attempts.
+- If liveness cannot run at all, for example because a model file is missing, a matching face is
+  still accepted.
+- Speed on a GPU, and the design target of 3 to 5 students per second, have not been measured.
+- SMS is built but switched off, and has only been tested against a mock.
+- Face embeddings are not encrypted at rest.
+- The operator console uses one shared token, with no per-person roles. With no token set, it is
+  open to anyone who can reach it.
+- Real use with children's biometric data would need a data protection impact assessment, guardian
+  consent and an accuracy study first.
+- The `buffalo_l` face model is licensed for non-commercial research only ([`NOTICE`](NOTICE)).
+
+## Run it
+
+<details>
+<summary><b>Install and development setup</b></summary>
+
+Needs Debian, Ubuntu or macOS with git, Docker, Node.js and Python 3.10 to 3.12.
 
 ```bash
-make setup                           # .venv, Python deps, liveness models, .env
+git clone https://github.com/ymr-gif/Dual-Factor-Attendance-System.git
+cd Dual-Factor-Attendance-System
+make setup                           # virtualenv, dependencies, liveness models, .env
 docker compose up -d db              # Postgres on localhost:5433
-make dev                             # backend on :8001 with autoreload
-make web-install && make web-dev     # UI dev server at http://localhost:5173/app/
+make dev                             # backend on :8001
+make web-install && make web-dev     # console at http://localhost:5173/app/
 ```
 
-`make` with no target lists every command. On macOS inference is CPU-only and the Arduino appears
-as `/dev/cu.usbmodem*`; prerequisites and launchd controls are in
-[`docs/operations.md`](docs/operations.md#macos).
+`make appliance` installs it as auto-start services instead. `make` alone lists every command.
+See [`deploy/README.md`](deploy/README.md) and [`docs/operations.md`](docs/operations.md).
 
-## Try it without hardware
+Run the tests:
 
 ```bash
-curl -X POST localhost:8001/tap -H 'Content-Type: application/json' -d '{"uid":"CCF98E02"}'
+.venv/bin/pip install -r requirements-dev.txt
+make test
+```
+
+</details>
+
+<details>
+<summary><b>Try a tap without hardware</b></summary>
+
+`/tap` is what the card reader calls, so `curl` can stand in for a card.
+
+```bash
 curl -X POST localhost:8001/api/students -H 'Content-Type: application/json' \
   -d '{"student_id":"S001","uid":"CCF98E02","name":"Test Student"}'
 curl -X POST localhost:8001/tap -H 'Content-Type: application/json' -d '{"uid":"CCF98E02"}'
 curl 'localhost:8001/api/attendance?limit=5'
 ```
 
-`/tap` is what the serial reader calls, so `curl` can stand in for a card. The first tap is logged
-as `unregistered`. Once the card is on the roster, the second is logged for `S001` as `unverified`,
-because there is no camera and no enrolled face. Taps also appear on the dashboard at `/app/`.
+With no camera and no enrolled face, the tap is logged as `unverified`.
 
-## Hardware
+</details>
+
+<details>
+<summary><b>Wiring and main settings</b></summary>
 
 | RC522 | Arduino Uno |
-|-------|-------------|
-| SDA   | 10  |
-| SCK   | 13  |
-| MOSI  | 11  |
-| MISO  | 12  |
-| RST   | 9   |
-| GND   | GND |
-| 3.3V  | 3.3V |
+|---|---|
+| SDA | 10 |
+| SCK | 13 |
+| MOSI | 11 |
+| MISO | 12 |
+| RST | 9 |
+| GND | GND |
+| 3.3V | 3.3V |
 
-Plus a webcam on the machine that runs the backend. With `CAMERA_INDEX` unset the backend picks
-one itself. On macOS it takes an external USB camera before the built-in one. On Linux it can
-tell a built-in camera only by its name, so it usually takes the lowest `/dev/video` node: check
-with `make cameras` and set `CAMERA_INDEX` if that is the wrong one. When the `SERIAL_PORT` path
-is not present, the reader looks for the Arduino among the connected serial ports; `make ports`
-shows which one it would open.
-Flashing the sketch and the UID format are in [`docs/operations.md`](docs/operations.md#arduino).
-
-## Configuration
-
-Settings are environment variables. [`.env.example`](.env.example) lists them with their defaults,
-and no secret is committed. These switches change what the system does:
+[`.env.example`](.env.example) lists every setting. The main ones:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `PERCEPTION_ENABLED` | `false` in code, `true` in `.env.example` | Continuous camera loop and tap-to-face matcher, instead of one capture per tap. |
-| `ENFORCE_2FA` | `false` | A failed factor is stored as `rejected` instead of `flagged`. Read only when perception is off. |
-| `LIVENESS_ENABLED` | `true` | Run the MiniFASNet liveness check. |
-| `FACE_CONSENT_REQUIRED` | `false` | A student without recorded consent cannot be enrolled and gets no face check. |
-| `NOTIFY_EMAIL_ENABLED` | `false` | Email the guardian for each logged tap. Needs `SMTP_HOST` and the other `SMTP_*` values. |
-| `OPERATOR_TOKEN` | empty | When set, `/api/*` (except `/api/setup/status`), the `/ws/taps` WebSocket and the camera stream require it. When empty they are open. |
-| `ATTENDANCE_TZ` | unset | Time zone that days and `LATE_CUTOFF` are counted in. Unset means the zone of the machine the backend runs on. |
-| `USE_GPU` | `false` | Run both models on CUDA, falling back to CPU if it is unavailable. |
+| `PERCEPTION_ENABLED` | `false` in code, `true` in `.env.example` | Continuous camera pipeline and matcher, instead of a few frames per tap |
+| `FACE_THRESHOLD` | `0.5` | How similar a face must be to match |
+| `LIVENESS_ENABLED` | `true` | Run the liveness models |
+| `LIVENESS_THRESHOLD` | unset | Liveness cutoff. Unset means scores are recorded only |
+| `ENFORCE_2FA` | `false` | Reject a failed factor instead of flagging it. Used only with the pipeline off |
+| `FACE_CONSENT_REQUIRED` | `false` | No enrollment or face check without recorded consent |
+| `NOTIFY_EMAIL_ENABLED` | `false` | Email guardians. Needs the `SMTP_*` settings |
+| `OPERATOR_TOKEN` | empty | Protects the console, its API and the camera stream |
+| `USE_GPU` | `false` | Run the models on CUDA, falling back to CPU |
 
-`.env` is read by the installed services and by Docker Compose. A process started by hand,
-`make dev` included, sees only its shell environment ([details](docs/operations.md#running-by-hand)).
+</details>
 
-## Limits and next steps
-
-Required before real use, and not done:
-
-- The subjects are children and face embeddings are biometric data. No data protection impact
-  assessment (DPIA) exists, and the consent gate `FACE_CONSENT_REQUIRED` is off by default.
-- Face embeddings are not encrypted at rest, and `deploy/backup.sh` dumps them as plain SQL.
-- With `OPERATOR_TOKEN` unset the operator API and the camera stream are open to anyone who can
-  reach port 8001. When set it is one shared token, with no per-user roles: anyone holding it can
-  override a review. `/tap` and `/metrics` never ask for a token. The camera stream is the live
-  image with face boxes; it opens with a single-use ticket, but the WebSocket still carries the
-  token in its URL.
-- A camera that is down does not stop attendance. A tap made while no frame arrives is counted on
-  the card alone until an operator reads the review queue, so whoever can unplug the camera can do
-  that. Whether such a tap should count is an open decision
-  ([`docs/design-notes.md`](docs/design-notes.md), section 10, item 6).
-- `buffalo_l` may not be used commercially without obtaining rights ([`NOTICE`](NOTICE)).
-
-Built, but not verified or not finished:
-
-- Face match was checked live on 2026-07-10 with one enrolled student: genuine 0.86, impostor
-  0.018, against the 0.5 threshold ([record](docs/face-verification.md#verification-record)). That
-  is a working check, not an accuracy evaluation.
-- `LIVENESS_THRESHOLD` is unset, so liveness is not calibrated against real spoof attempts. Until
-  it is set, the matcher records the liveness score and does not act on it.
-- Guardian email has not been sent through a live SMTP provider, and throughput on the intended
-  GPU machine has not been measured.
-- `ENFORCE_2FA` is read only when perception is off. With perception on it changes nothing:
-  `mismatch` and `spoof` never count, and a camera outage still fails open.
-
-Next, in order: calibrate liveness against real spoof attempts and then enforce it; send email
-through a live provider; measure throughput against the target of 3 to 5 students per second. Constraints and failure modes
-are in [`docs/design-notes.md`](docs/design-notes.md).
-
-## Development
-
-```bash
-python3 -m venv .venv                             # skip if `make setup` already made it
-.venv/bin/pip install -r requirements-dev.txt
-make test
-```
-
-The tests need no database, camera, model files or network: `tests/conftest.py` replaces them with
-in-memory fakes and stubs the heavy packages that are not installed. They cover the status truth
-table and the count rule (`tests/test_decision.py`), `/tap`, `/health`, the review queue and the
-stream guard through FastAPI's test client (`tests/test_tap.py`), the matcher's verdict for a tap
-no face claimed (`tests/test_matcher.py`), the one-verdict-per-track rule for tailgating
-(`tests/test_tailgating.py`), when a face track is recognized and refreshed
-(`tests/test_perception.py`), the tap debounce (`tests/test_debounce.py`), reading stored
-embeddings (`tests/test_embedding.py`), serial port selection and the two device routes
-(`tests/test_devices.py`) and the time zone handling (`tests/test_clock.py`). The SQL itself,
-tap-to-face assignment, camera selection, the serial reader loop, the UI and the install
-scripts have no tests yet.
-
-GitHub Actions ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs this suite and
-the frontend build (`npm ci`, then `npm run build` in `frontend/`) on every pull request and on
-every push to `main`.
-
-## Docs
-
-- [`docs/operations.md`](docs/operations.md): services, macOS, manual runs, database, settings, CLI tools, Arduino.
-- [`deploy/README.md`](deploy/README.md): the installer, kiosk screen, backup, restore, update.
-- [`docs/design-notes.md`](docs/design-notes.md): constraints, failure modes, legal and ethical gates.
-- [`docs/face-verification.md`](docs/face-verification.md): enrollment, thresholds, camera, GPU, the live record.
-- [`docs/hardware-troubleshooting.md`](docs/hardware-troubleshooting.md): the RC522 boot check, reader wiring, camera selection.
-- [`docs/privacy.md`](docs/privacy.md): what is stored, consent, retention, erasure.
-- [`docs/verification.md`](docs/verification.md): manual checks for each built feature.
-- [`docs/build-log.md`](docs/build-log.md): what each build step added.
+More detail is in the [documentation index](docs/README.md).
 
 ## License
 
-Apache-2.0, see [`LICENSE`](LICENSE). Third-party model attribution (MiniFASNet, InsightFace) and
-the InsightFace non-commercial model note are in [`NOTICE`](NOTICE).
+Apache-2.0, see [`LICENSE`](LICENSE). Model credits and the InsightFace non-commercial note are in
+[`NOTICE`](NOTICE).
