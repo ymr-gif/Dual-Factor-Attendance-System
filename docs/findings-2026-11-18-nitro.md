@@ -301,8 +301,7 @@ live re-check once the backend is up again):
 **Pushed 2026-11-19**: all 4 commits (`1c512e0`, `f69d331`, `e5c0637`, `3c9d068`) are now
 on `origin/main` (`560c8d4..3c9d068`). Nothing local-only remains.
 
-**SMTP set 2026-11-19**: Cabucos gave the guardian-email account (`[address removed]` +
-Gmail app password) directly; set `SMTP_USER`/`SMTP_PASSWORD` in `.env` (never committed —
+**SMTP set 2026-11-19**: Cabucos supplied the study Gmail account and its app password; set `SMTP_USER`/`SMTP_PASSWORD` in `.env` (never committed —
 `.env` stays gitignored as always). `SMTP_FROM` left unset, defaults to `SMTP_USER`.
 Verified live: a real `smtplib` STARTTLS login against `smtp.gmail.com:587` with these
 credentials returned `AUTH OK`. **Not yet tested**: an actual guardian-notification send
@@ -311,8 +310,8 @@ contact and a real tap, once the backend is up).
 
 **Guardian email confirmed end-to-end, 2026-11-19**: sent the real entry-notification
 template (via `notify._send` + `notify.entry_sentence`, the actual send path, not a
-synthetic test) to `[address removed]`, `[address removed]`, and
-`[address removed]` (self). All three arrived — Cabucos confirmed receipt in all three
+synthetic test) to Cabucos's two personal addresses and
+the study Gmail itself (self). All three arrived — Cabucos confirmed receipt in all three
 inboxes. Item 4 below is closed.
 
 ### Calibration panel added to the dashboard, 2026-11-19
