@@ -1,7 +1,12 @@
 # Test dependencies. Enough on its own to run `make test`: tests/conftest.py stubs
-# the CV stack and the database driver when they are not installed.
+# the models' runtime and the database driver when they are not installed.
 pytest
 httpx
 fastapi
 # FastAPI refuses to declare the upload routes in backend/main.py without it.
 python-multipart
+# backend/notify.py imports it at module level (the SMS sender).
+requests
+# The tailgating, liveness, calibration and camera-size tests use real arrays and cv2.
+numpy
+opencv-python-headless
