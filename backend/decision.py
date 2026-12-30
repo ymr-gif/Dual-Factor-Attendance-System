@@ -75,13 +75,13 @@ def decide(student, face_match, liveness_pass, enforce=None, liveness_not_run=Fa
     if student is None:
         return UNREGISTERED
     failed = face_match is False or liveness_pass is False
-    if failed:
-        return REJECTED if enforce else FLAGGED
-    if face_match is True and liveness_not_run:
+    if failed and enforce:
+        return REJECTED
+    if face_match is None:
+        return UNVERIFIED  # no saved face matched against: a live face alone is not proof
+    if failed or liveness_not_run:
         return FLAGGED
-    if face_match is True or liveness_pass is True:
-        return ACCEPTED
-    return UNVERIFIED  # all factors None — nothing to verify against
+    return ACCEPTED
 
 
 def counts_as_present(status: str) -> bool:

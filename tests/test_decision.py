@@ -29,13 +29,13 @@ FACTOR_VALUES = (True, False, None)
 KNOWN_STUDENT_TABLE = {
     (True, True): (ACCEPTED, ACCEPTED),
     (True, None): (ACCEPTED, ACCEPTED),
-    (None, True): (ACCEPTED, ACCEPTED),
+    (None, True): (UNVERIFIED, UNVERIFIED),  # a live face that matched nothing
     (None, None): (UNVERIFIED, UNVERIFIED),
     (False, True): (FLAGGED, REJECTED),
     (False, None): (FLAGGED, REJECTED),
     (False, False): (FLAGGED, REJECTED),
     (True, False): (FLAGGED, REJECTED),
-    (None, False): (FLAGGED, REJECTED),
+    (None, False): (UNVERIFIED, REJECTED),
 }
 
 # status -> does the tap count as attendance?

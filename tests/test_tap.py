@@ -211,7 +211,7 @@ def test_student_without_reference_skips_face_match_but_still_checks_liveness(
     assert log["face_score"] is None
     assert log["face_match"] is None
     assert log["liveness_pass"] is True
-    assert log["status"] == decision.ACCEPTED
+    assert log["status"] == decision.UNVERIFIED  # nothing was matched against
 
 
 def test_consent_gate_skips_the_camera_for_an_unconsented_student(
@@ -720,3 +720,18 @@ def test_liveness_switched_off_on_purpose_flags_nothing(client, fake_db, camera,
 
     assert post_tap(client).json()["log"]["status"] == decision.ACCEPTED
     assert fake_db.reviews == []
+
+
+@pytest.mark.parametrize("is_live", [True, False])
+def test_a_face_with_no_saved_face_to_match_is_not_counted(
+    client, fake_db, camera, settings_store, is_live
+):
+    settings_store["liveness_threshold"] = "0.6"
+    fake_db.add_student(enrolled_student(face_embedding=None))
+    camera.sees(score=0.86, live_score=0.97 if is_live else 0.1, is_live=is_live)
+
+    log = post_tap(client).json()["log"]
+
+    assert log["status"] == decision.UNVERIFIED
+    assert not decision.counts_as_present(log["status"])
+    assert len(fake_db.reviews) == 1
