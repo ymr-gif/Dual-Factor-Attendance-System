@@ -44,6 +44,14 @@ FAILED_TAPS_QUEUE = os.environ.get(
 )
 
 
+def declined(student) -> bool:
+    """True when the family was asked and said no. Never asked is not declined. The
+    card alone then counts, and no face check is run for this student."""
+    return bool(
+        student and not student.get("face_consent") and student.get("face_consent_at")
+    )
+
+
 def consent_ok(student) -> bool:
     """True if face work is permitted for this student. When the policy is off, always
     true (back-compat). When on, requires an explicit face_consent = TRUE."""

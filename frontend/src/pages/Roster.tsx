@@ -169,8 +169,9 @@ export default function Roster() {
                       <td style={{ padding: '6px 8px' }}>
                         <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
                           <input type="checkbox" checked={!!s.face_consent} onChange={e => handleConsent(s.student_id, e.target.checked)} />
-                          {s.face_consent ? 'granted' : 'none'}
+                          {s.face_consent ? 'granted' : s.face_consent_at ? 'declined' : 'not asked'}
                         </label>
+                        {!s.face_consent && !s.face_consent_at && <button className="btn btn-sm btn-ghost" onClick={() => handleConsent(s.student_id, false)}>Declined</button>}
                       </td>
                       <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
                         <button className="btn btn-sm btn-ghost" onClick={() => startEdit(s)}>Edit</button>

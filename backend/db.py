@@ -454,17 +454,18 @@ def set_face_embedding(student_id: str, embedding, embed_model: str | None = Non
 
 
 def set_consent(student_id: str, granted: bool):
-    """Record biometric-consent for a student. Raises if no such student."""
+    """Record the family's answer on face checks. Raises if no such student.
+    face_consent_at is the time of the answer, so a "no" differs from never asked."""
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
                 UPDATE students
                    SET face_consent = %s,
-                       face_consent_at = CASE WHEN %s THEN now() ELSE NULL END
+                       face_consent_at = now()
                  WHERE student_id = %s
                 """,
-                (granted, granted, student_id),
+                (granted, student_id),
             )
             if cur.rowcount == 0:
                 raise ValueError(f"no student with student_id={student_id}")

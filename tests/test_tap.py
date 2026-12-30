@@ -11,7 +11,7 @@ No Postgres, camera, model file or network is used: see `conftest.py` for the fa
 
 import pytest
 
-from backend import decision, liveness
+from backend import decision, liveness, perception, privacy
 
 UID = "C3BE343A"
 EMBEDDING = [0.1, 0.2, 0.3]
@@ -735,3 +735,56 @@ def test_a_face_with_no_saved_face_to_match_is_not_counted(
     assert log["status"] == decision.UNVERIFIED
     assert not decision.counts_as_present(log["status"])
     assert len(fake_db.reviews) == 1
+
+
+# --- the family declined face checks: the card alone counts --------------------------
+
+DECLINED = {"face_consent": False, "face_consent_at": "2026-12-01T00:00:00+00:00"}
+
+
+@pytest.mark.parametrize("perception_on", [False, True])
+def test_a_declined_family_is_counted_by_the_card_alone(
+    client, fake_db, camera, sinks, monkeypatch, perception_on
+):
+    monkeypatch.setattr(perception, "PERCEPTION_ENABLED", perception_on)
+    monkeypatch.setattr(privacy, "FACE_CONSENT_REQUIRED", True)
+    fake_db.add_student(enrolled_student(face_embedding=None, **DECLINED))
+    camera.sees(score=0.86, live_score=0.97, is_live=True)
+
+    post_tap(client)
+
+    assert [row["status"] for row in fake_db.logs] == [decision.ACCEPTED]
+    assert fake_db.logs[0]["face_match"] is None
+    assert camera.captures == 0, "the camera is not asked about this student"
+    assert fake_db.reviews == []
+    assert len(sinks.notified) == 1
+
+
+def test_a_family_that_was_never_asked_is_not_counted(client, fake_db, camera, monkeypatch):
+    monkeypatch.setattr(privacy, "FACE_CONSENT_REQUIRED", True)
+    fake_db.add_student(enrolled_student(face_consent_at=None))
+
+    assert post_tap(client).json()["log"]["status"] == decision.UNVERIFIED
+
+
+def test_saying_no_to_consent_is_recorded_as_an_answer(monkeypatch):
+    from contextlib import contextmanager
+    from unittest.mock import MagicMock
+
+    from backend import db
+
+    conn = MagicMock()
+    cur = conn.cursor.return_value.__enter__.return_value
+    cur.rowcount = 1
+
+    @contextmanager
+    def get_conn():
+        yield conn
+
+    monkeypatch.setattr(db, "get_conn", get_conn)
+
+    db.set_consent("S001", False)
+
+    sql, params = cur.execute.call_args.args
+    assert "face_consent_at = now()" in sql  # so "declined" differs from "never asked"
+    assert params == (False, "S001")

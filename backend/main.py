@@ -1203,6 +1203,15 @@ def tap(req: TapRequest):
     student_id = student["student_id"] if student else None
     student_out = _public_student(student)
 
+    # The family said no to face checks: the card alone counts, and nothing waits for
+    # or asks the camera about this student.
+    if privacy.declined(student):
+        log = db.insert_log(
+            uid=uid, student_id=student_id, method=req.method, status=decision.ACCEPTED
+        )
+        _post_log(student, log)
+        return {"status": "logged", "student": student_out, "log": log}
+
     # Continuous flow (Step 31): perception owns the camera, so /tap enqueues the tap
     # and acks immediately; the matcher writes the verdict when the association window
     # closes. Unknown card / un-enrolled student are resolved synchronously (no face
