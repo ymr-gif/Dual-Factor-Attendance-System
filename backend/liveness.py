@@ -38,6 +38,8 @@ _LIVE_IDX = 1  # output softmax classes: [spoof, live, spoof], as in Silent-Face
 
 # Review reason when a face matched but assess() gave no answer.
 NOT_RUN_REASON = "liveness check could not run"
+# Review reason when it said "not live" but no cutoff is set to judge that by.
+UNCALIBRATED_REASON = "liveness fail (no cutoff set)"
 
 _sessions = None
 

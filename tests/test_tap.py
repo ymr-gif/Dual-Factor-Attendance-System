@@ -175,7 +175,7 @@ def test_failed_factor_is_flagged_by_default_and_rejected_when_enforcing(
     assert [row["status"] for row in fake_db.logs] == [decision.FLAGGED, decision.REJECTED]
 
 
-def test_a_liveness_fail_with_no_cutoff_set_never_counts_against_a_tap(
+def test_a_liveness_fail_with_no_cutoff_set_counts_but_goes_to_review(
     client, fake_db, camera, monkeypatch, settings_store
 ):
     monkeypatch.setattr(liveness, "LIVENESS_THRESHOLD", None)
@@ -185,9 +185,9 @@ def test_a_liveness_fail_with_no_cutoff_set_never_counts_against_a_tap(
 
     log = post_tap(client).json()["log"]
 
-    assert log["status"] == decision.ACCEPTED
+    assert log["status"] == decision.FLAGGED
     assert (log["liveness_score"], log["liveness_pass"]) == (0.2, False)  # still recorded
-    assert fake_db.reviews == []
+    assert [r["reason"] for r in fake_db.reviews] == ["liveness fail (no cutoff set)"]
 
 
 def test_score_exactly_at_threshold_is_a_match(client, fake_db, camera):

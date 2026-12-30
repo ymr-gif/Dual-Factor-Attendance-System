@@ -263,3 +263,17 @@ def test_a_matched_face_with_no_liveness_result_is_counted_but_flagged(monkeypat
     assert outcomes[0]["reason"] == "liveness check could not run"
     assert decision.counts_as_present(decision.FLAGGED)
     assert decision.needs_review(decision.FLAGGED)
+
+
+def test_an_uncalibrated_liveness_fail_on_a_matched_face_counts_but_is_flagged(monkeypatch):
+    m, _ = build()
+    monkeypatch.setattr(m, "_assign", lambda taps, faces: {0: 0})
+    monkeypatch.setattr(matcher_mod.face, "cosine", lambda a, b: 0.86)
+    monkeypatch.setattr(matcher_mod.liveness, "calibrated", lambda: False)
+    tap(m)
+    m.on_face({"track_id": 7, "embedding": [0.1, 0.2, 0.3], "is_live": False, "ts": 1.0})
+
+    outcomes = m.resolve(now=WINDOW)
+
+    assert statuses(outcomes) == [decision.FLAGGED]
+    assert outcomes[0]["reason"] == "liveness fail (no cutoff set)"

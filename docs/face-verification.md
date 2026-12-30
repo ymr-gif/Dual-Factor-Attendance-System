@@ -58,7 +58,7 @@ warning; it aborts if zero usable shots remain and warns if fewer than 3.
 **Fail-open logging.** No camera, no detected face, or no enrolled reference: `face_score`/`face_match`
 stay NULL and the tap is still logged, as `unverified`: not counted as present, sent to review. A live
 face with nothing to match is also `unverified`. A matched face whose liveness check could not run is
-counted, `flagged` and reviewed. A false match is flagged (rejected when enforcing). The tap is never
+counted, `flagged` and reviewed, and so is one that fails liveness while no cutoff is set. A false match is flagged (rejected when enforcing). The tap is never
 blocked.
 
 ## Threshold & calibration

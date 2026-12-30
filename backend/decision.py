@@ -60,15 +60,16 @@ def enforcing() -> bool:
     return saved.strip().lower() in _TRUE
 
 
-def decide(student, face_match, liveness_pass, enforce=None, liveness_not_run=False) -> str:
+def decide(student, face_match, liveness_pass, enforce=None, liveness_unsure=False) -> str:
     """Collapse the per-factor verdicts into one attendance status.
 
     student:       the students row (dict) or None
     face_match:    True / False / None (None = check could not run)
     liveness_pass: True / False / None
     enforce:       override ENFORCE_2FA (mainly for tests)
-    liveness_not_run: the live-person check is on but gave no answer. A matched face
-                   then counts, but is flagged for review, never rejected.
+    liveness_unsure: the live-person check is on but gave no answer, or failed with no
+                   cutoff set. A matched face then counts, but is flagged for review,
+                   never rejected.
     """
     if enforce is None:
         enforce = enforcing()
@@ -79,7 +80,7 @@ def decide(student, face_match, liveness_pass, enforce=None, liveness_not_run=Fa
         return REJECTED
     if face_match is None:
         return UNVERIFIED  # no saved face matched against: a live face alone is not proof
-    if failed or liveness_not_run:
+    if failed or liveness_unsure:
         return FLAGGED
     return ACCEPTED
 

@@ -1268,14 +1268,14 @@ def tap(req: TapRequest):
 
     # Collapse the factors into one attendance verdict (Step 9). ENFORCE_2FA off ->
     # a failed factor is 'flagged' but still logged as present; on -> 'rejected'.
-    # As in the matcher, a liveness fail counts only once a cutoff is set. Without one
-    # the score and verdict are still logged, but do not flag, reject or queue the tap.
+    # As in the matcher, a liveness fail can reject only once a cutoff is set. Without
+    # one, a matched face still counts, but is flagged and reviewed.
     counted_liveness = liveness_pass
     if liveness_pass is False and not liveness.calibrated():
         counted_liveness = None
-    # On, but no answer (model files or model error): counted, flagged, reviewed.
-    liveness_not_run = face_match is True and liveness.enabled() and liveness_pass is None
-    status = decision.decide(student, face_match, counted_liveness, liveness_not_run=liveness_not_run)
+    # On, but no verdict to go by (no answer, or a fail with no cutoff set).
+    unsure = face_match is True and liveness.enabled() and counted_liveness is None
+    status = decision.decide(student, face_match, counted_liveness, liveness_unsure=unsure)
 
     log = db.insert_log(
         uid=uid,
@@ -1292,8 +1292,10 @@ def tap(req: TapRequest):
         failed.append("face below match threshold")
     if counted_liveness is False:
         failed.append("liveness fail")
-    if liveness_not_run:
-        failed.append(liveness.NOT_RUN_REASON)
+    if unsure:
+        failed.append(
+            liveness.NOT_RUN_REASON if liveness_pass is None else liveness.UNCALIBRATED_REASON
+        )
     if status == decision.UNVERIFIED:
         failed.append("face not checked")
     _queue_review(log, "; ".join(failed) or None)

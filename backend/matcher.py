@@ -438,15 +438,20 @@ class Matcher:
         }
 
     def _present(self, t, f, sim):
-        # No answer from the live-person check (model files, camera or model error):
-        # the tap still counts, but it is flagged so it goes to review.
-        not_run = liveness.enabled() and f.is_live is None
-        status = decision.FLAGGED if not_run else decision.ACCEPTED
+        # The live-person check gave no answer, or said "not live" with no cutoff set to
+        # judge by (a calibrated fail is a spoof, never here): the tap still counts, but
+        # it is flagged so it goes to review.
+        reason = "verified"
+        if liveness.enabled() and f.is_live is None:
+            reason = liveness.NOT_RUN_REASON
+        elif f.is_live is False:
+            reason = liveness.UNCALIBRATED_REASON
+        status = decision.ACCEPTED if reason == "verified" else decision.FLAGGED
         o = self._base(t.uid, t.student_id, t.student, status, method="nfc+face")
         o.update(
             face_score=sim, face_match=True, liveness_score=f.live_score,
             liveness_pass=f.is_live, track_id=f.track_id,
-            reason=liveness.NOT_RUN_REASON if not_run else "verified",
+            reason=reason,
         )
         return o
 
