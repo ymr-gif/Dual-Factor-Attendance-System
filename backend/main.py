@@ -606,6 +606,14 @@ def api_attendance_sessions(
     return {"sessions": db.get_sessions(student_id=student_id, date=date)}
 
 
+def _csv_text(value):
+    """A spreadsheet runs a cell that starts like a formula. The leading quote makes it
+    plain text. Text only: a negative score is a number and stays one."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
 @app.get("/api/attendance.csv", dependencies=[Depends(require_operator)])
 def api_attendance_csv(
     date: str | None = None,
@@ -624,7 +632,7 @@ def api_attendance_csv(
     w.writerow(["id", "uid", "student_id", "student_name", "ts", "method", "status",
                  "face_score", "face_match", "liveness_score", "liveness_pass"])
     for r in rows:
-        w.writerow([r.get(c) for c in
+        w.writerow([_csv_text(r.get(c)) for c in
                      ["id", "uid", "student_id", "student_name", "ts", "method", "status",
                       "face_score", "face_match", "liveness_score", "liveness_pass"]])
     buf.seek(0)
