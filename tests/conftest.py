@@ -216,12 +216,13 @@ class FakeDB:
         face_match=None,
         liveness_pass=None,
         status=None,
+        ts=None,
     ):
         row = {
             "id": len(self.logs) + 1,
             "uid": uid,
             "student_id": student_id,
-            "ts": datetime(2026, 1, 5, 7, 30, tzinfo=timezone.utc),
+            "ts": ts or datetime(2026, 1, 5, 7, 30, tzinfo=timezone.utc),
             "method": method,
             "liveness_score": liveness_score,
             "face_score": face_score,

@@ -404,6 +404,7 @@ def insert_log(
     face_match: bool | None = None,
     liveness_pass: bool | None = None,
     status: str | None = None,
+    ts=None,  # None: now. Set when a verdict is saved later than it was reached.
 ):
     with get_conn() as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -411,13 +412,13 @@ def insert_log(
                 """
                 INSERT INTO attendance_logs
                     (uid, student_id, method, liveness_score, face_score,
-                     face_match, liveness_pass, status)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                     face_match, liveness_pass, status, ts)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()))
                 RETURNING id, uid, student_id, ts, method,
                           liveness_score, face_score, face_match, liveness_pass, status
                 """,
                 (uid, student_id, method, liveness_score, face_score,
-                 face_match, liveness_pass, status),
+                 face_match, liveness_pass, status, ts),
             )
             return cur.fetchone()
 

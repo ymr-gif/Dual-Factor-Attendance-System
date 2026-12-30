@@ -33,7 +33,7 @@ unplugging it after the fact changes nothing.
 """
 
 import os
-from collections import OrderedDict
+from collections import OrderedDict, deque
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -66,6 +66,13 @@ DWELL_THRESHOLD = _env_f("DWELL_THRESHOLD", max(MATCH_THRESHOLD, 0.6))
 # Review reason for a tap the camera gave no frame for: the student was let in on the
 # card alone and the face could not be checked (PC-033). Logged `unverified`, not counted.
 CAMERA_DOWN_REASON = "student scans and enters, camera down -- cannot verify face"
+
+SAVE_RETRY_SEC = 5.0  # wait between tries to save a verdict the database refused
+
+
+class OutcomeNotSaved(Exception):
+    """Raised by outcome_sink when nothing was written, so it is safe to try again."""
+
 
 _BIG = 10.0  # cost sentinel for time-invalid tap/face pairs
 
@@ -166,6 +173,9 @@ class Matcher:
         self._last_tap: dict[str, float] = {}
         self._last_frame_ts: float | None = None
         self._next_id = 1
+        # Verdicts not saved yet, oldest first. Held in memory: a restart drops them.
+        self._unsaved: deque = deque()
+        self._retry_at = 0.0
 
     # --- ingest ---
 
@@ -315,9 +325,21 @@ class Matcher:
             if not f.consumed and not f.emitted and now - f.ts < self.window + 1.0
         ]
 
+        self._retry_unsaved(now)
         for o in outcomes:
-            self._emit(o)
+            if not self._emit(o):
+                self._unsaved.append(o)
+                self._retry_at = now + SAVE_RETRY_SEC
         return outcomes
+
+    def _retry_unsaved(self, now):
+        """Try the unsaved verdicts again. A failure goes to the back of the line and
+        ends this round, so one that can never be saved does not block the rest."""
+        while self._unsaved and now >= self._retry_at:
+            o = self._unsaved.popleft()
+            if not self._emit(o):
+                self._unsaved.append(o)
+                self._retry_at = now + SAVE_RETRY_SEC
 
     def _settle(self, f):
         """Remember that this face's presence has had its verdict: by track id, and by
@@ -468,9 +490,14 @@ class Matcher:
         return o
 
     def _emit(self, outcome):
+        """Hand one verdict to the sink. False: it was not saved, try it again."""
         if self.outcome_sink is None:
-            return
+            return True
         try:
             self.outcome_sink(outcome)
+        except OutcomeNotSaved as e:
+            print(f"[matcher] verdict for uid={outcome['uid']} not saved, will retry: {e}")
+            return False
         except Exception as e:  # an outcome-writer error must not stall the matcher
             print(f"[matcher] outcome sink error: {e}")
+        return True

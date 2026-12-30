@@ -201,17 +201,23 @@ def _queue_review(log, reason=None, force=False):
 
 def _write_outcome(o):
     """Matcher outcome writer (Step 31): log -> review queue -> notify -> broadcast.
-    Fail-open."""
-    log = db.insert_log(
-        uid=o["uid"],
-        student_id=o.get("student_id"),
-        method=o.get("method", "nfc"),
-        face_score=o.get("face_score"),
-        face_match=o.get("face_match"),
-        liveness_score=o.get("liveness_score"),
-        liveness_pass=o.get("liveness_pass"),
-        status=o["status"],
-    )
+    Fail-open, except the log row itself: if it cannot be written, the matcher is told
+    to try again, and the row keeps the time of the first try."""
+    try:
+        log = db.insert_log(
+            uid=o["uid"],
+            student_id=o.get("student_id"),
+            method=o.get("method", "nfc"),
+            face_score=o.get("face_score"),
+            face_match=o.get("face_match"),
+            liveness_score=o.get("liveness_score"),
+            liveness_pass=o.get("liveness_pass"),
+            status=o["status"],
+            ts=o.get("ts"),
+        )
+    except Exception as e:
+        o.setdefault("ts", datetime.now(timezone.utc))
+        raise matcher_mod.OutcomeNotSaved(str(e)) from e
     camera_down = bool(o.get("camera_down"))
     if camera_down:
         # design-notes: the degraded mode must be visible, never a silent fallback.

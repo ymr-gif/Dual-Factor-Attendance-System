@@ -8,9 +8,11 @@ two is whether any camera frame fell inside the tap's own association window.
 These tests drive `Matcher` with explicit timestamps; no camera, model or database.
 """
 
+from datetime import datetime, timezone
+
 import pytest
 
-from backend import decision
+from backend import db, decision
 from backend import matcher as matcher_mod
 
 WINDOW = 4.0
@@ -162,3 +164,57 @@ def test_the_track_memory_and_the_heartbeat_are_separate_settings():
     m = matcher_mod.Matcher(max_face_buffer=8, max_tailgated_tracks=3, camera_heartbeat=True)
     assert (m.max_face_buffer, m.max_tailgated_tracks, m.camera_heartbeat) == (8, 3, True)
     assert matcher_mod.Matcher().camera_heartbeat is False
+
+
+# --- a verdict the database could not save is kept, not lost ---
+
+
+def test_a_verdict_the_database_refused_is_saved_once_it_is_back(
+    client, backend_main, fake_db, monkeypatch
+):
+    real = fake_db.insert_log
+    down, saved_times = [True], []
+
+    def insert_log(**row):
+        if down[0]:
+            raise ConnectionError("database down")
+        saved_times.append(row.get("ts"))
+        return real(**row)
+
+    monkeypatch.setattr(db, "insert_log", insert_log)
+    m = matcher_mod.Matcher(
+        window=WINDOW, outcome_sink=backend_main._write_outcome, clock=lambda: 0.0
+    )
+    m.add_tap("C3BE343A", "S001", [1.0, 0.0], student=STUDENT, ts=0.0)
+
+    before = datetime.now(timezone.utc)
+    m.resolve(now=WINDOW)
+    after = datetime.now(timezone.utc)
+    assert fake_db.logs == []
+
+    down[0] = False
+    m.resolve(now=WINDOW + 60)
+    m.resolve(now=WINDOW + 120)  # saved once, never twice
+
+    assert [row["status"] for row in fake_db.logs] == [decision.NO_FACE]
+    assert len(fake_db.reviews) == 1
+    assert before <= saved_times[0] <= after  # the time of the tap, not of the retry
+
+
+def test_a_verdict_that_keeps_failing_does_not_hold_back_the_others():
+    tried = []
+
+    def sink(o):
+        tried.append(o["uid"])
+        if o["uid"] == "AAAA":
+            raise matcher_mod.OutcomeNotSaved("refused")
+
+    m = matcher_mod.Matcher(window=WINDOW, outcome_sink=sink, clock=lambda: 0.0)
+    m.add_tap("AAAA", "S001", [1.0, 0.0], ts=0.0)
+    m.add_tap("BBBB", "S002", [0.0, 1.0], ts=0.0)
+    m.resolve(now=WINDOW)
+    m.resolve(now=WINDOW + 1)  # too soon to try again
+    assert tried == ["AAAA", "BBBB"]
+
+    m.resolve(now=WINDOW + matcher_mod.SAVE_RETRY_SEC)
+    assert tried == ["AAAA", "BBBB", "AAAA"]
