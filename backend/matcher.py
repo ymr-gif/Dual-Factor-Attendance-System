@@ -199,6 +199,16 @@ class Matcher:
         self._taps.append(t)
         return t.id
 
+    def is_repeat(self, uid, ts=None):
+        """True for a held or double-read card. For taps that are never queued."""
+        now = self.clock() if ts is None else ts
+        last = self._last_tap.get(uid)
+        return last is not None and now - last < self.cooldown
+
+    def note_tap(self, uid, ts=None):
+        """Start the cooldown for a tap that was saved without being queued."""
+        self._last_tap[uid] = self.clock() if ts is None else ts
+
     def note_frame(self, ts=None):
         """The camera delivered a frame (register via perception.on_frame). Credits it
         to every pending tap whose association window it falls in."""

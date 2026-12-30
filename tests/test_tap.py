@@ -788,3 +788,18 @@ def test_saying_no_to_consent_is_recorded_as_an_answer(monkeypatch):
     sql, params = cur.execute.call_args.args
     assert "face_consent_at = now()" in sql  # so "declined" differs from "never asked"
     assert params == (False, "S001")
+
+
+@pytest.mark.parametrize("perception_on", [False, True])
+def test_a_declined_card_held_at_the_reader_counts_once(
+    client, fake_db, sinks, monkeypatch, perception_on
+):
+    monkeypatch.setattr(perception, "PERCEPTION_ENABLED", perception_on)
+    fake_db.add_student(enrolled_student(face_embedding=None, **DECLINED))
+
+    post_tap(client)
+    second = post_tap(client).json()
+
+    assert second["status"] == "debounced"
+    assert len(fake_db.logs) == 1
+    assert len(sinks.notified) == 1

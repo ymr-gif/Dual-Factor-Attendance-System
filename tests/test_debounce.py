@@ -50,3 +50,11 @@ def test_a_tap_that_could_not_be_built_is_not_debounced_on_retry(monkeypatch):
 
     assert tap(m, 0.5) is not None
     assert len(m._taps) == 1
+
+
+def test_a_tap_that_is_never_queued_shares_the_cooldown():
+    m = build()
+    assert m.is_repeat("C3BE343A", ts=0.0) is False
+    m.note_tap("C3BE343A", ts=0.0)
+    assert m.is_repeat("C3BE343A", ts=1.9) is True
+    assert m.is_repeat("C3BE343A", ts=2.0) is False

@@ -1206,9 +1206,13 @@ def tap(req: TapRequest):
     # The family said no to face checks: the card alone counts, and nothing waits for
     # or asks the camera about this student.
     if privacy.declined(student):
+        # One held card is one tap, and one guardian message.
+        if matcher.is_repeat(uid):
+            return {"status": "debounced", "uid": uid, "student": student_out}
         log = db.insert_log(
             uid=uid, student_id=student_id, method=req.method, status=decision.ACCEPTED
         )
+        matcher.note_tap(uid)  # after the save, so a failed one can be retried
         _post_log(student, log)
         return {"status": "logged", "student": student_out, "log": log}
 

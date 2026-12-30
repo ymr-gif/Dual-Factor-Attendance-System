@@ -484,8 +484,8 @@ class FakeCamera:
 class FakeMatcher:
     """Records taps queued for async tap-to-face correlation (perception mode).
 
-    Only `add_tap` exists, and `window`, which `/tap` reads for the live log: nothing
-    else on the matcher may be touched by `/tap`.
+    Only `add_tap`, the repeat-read pair `is_repeat` / `note_tap`, and `window` (read by
+    `/tap` for the live log) exist: nothing else on the matcher may be touched by `/tap`.
     """
 
     window = 4.0
@@ -493,6 +493,13 @@ class FakeMatcher:
     def __init__(self):
         self.taps = []
         self.debounce = False
+        self.noted = set()
+
+    def is_repeat(self, uid):
+        return uid in self.noted
+
+    def note_tap(self, uid):
+        self.noted.add(uid)
 
     def add_tap(self, uid, student_id, embedding, student=None, ts=None):
         if self.debounce:
