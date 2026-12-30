@@ -40,6 +40,9 @@ order they happened to appear.
 | The face does not match the card | `mismatch` | No, goes to review |
 | The face matches, but liveness scores below the cutoff | `spoof` | No, goes to review |
 | The face matches, the liveness check fails, and no cutoff is set | `flagged` | Yes, and goes to review |
+| The face matches, but the liveness check could not run | `flagged` | Yes, and goes to review |
+| No saved face to compare with | `unverified` | No, goes to review |
+| Family declined face checks | `accepted`, by the card alone | Yes |
 | Card tapped, no face shown | `no_face` | No, goes to review |
 | Face seen, no card tapped | `tailgating` | No, goes to review |
 | Camera was down during the tap | `unverified` | No, goes to review |
@@ -50,8 +53,20 @@ The `spoof` verdict needs a liveness cutoff to be set; see the next section. An 
 override a reviewed tap, and changes made in the console are written to an audit log.
 
 The backend can also run without the continuous pipeline, checking a few frames per tap. That
-mode adds two statuses, `flagged` and `rejected`, explained in
+mode adds the status `rejected`, explained in
 [`backend/decision.py`](backend/decision.py).
+
+## My role
+
+**[FILL: team size, and which parts you designed and built yourself]**
+
+**[FILL: how you used AI coding tools, and what you checked yourself]**
+
+**[FILL: one hard problem you solved, and how you know it works]**
+
+## Demo
+
+**[FILL: link to the demo video]**
 
 ## Passive AI integration
 
@@ -168,8 +183,11 @@ separate repository.
 **Not done or not proven**
 
 - Liveness is not calibrated against labeled spoof attempts.
-- If liveness cannot run at all, for example because a model file is missing, a matching face is
-  still accepted.
+- If liveness cannot run at all, for example because a model file is missing, a matching face
+  still counts. It is flagged for review.
+- `/tap`, which the card reader calls, has no authentication. Anyone who can reach the backend can
+  send a card number, and a card's number can be copied. The face check is the second factor, and
+  families who declined face checks do not have it.
 - Speed on a GPU, and the design target of 3 to 5 students per second, have not been measured.
 - SMS is built but switched off, and has only been tested against a mock.
 - Face embeddings are not encrypted at rest.
