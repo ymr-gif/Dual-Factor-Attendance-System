@@ -11,7 +11,7 @@ No Postgres, camera, model file or network is used: see `conftest.py` for the fa
 
 import pytest
 
-from backend import decision
+from backend import decision, liveness
 
 UID = "C3BE343A"
 EMBEDDING = [0.1, 0.2, 0.3]
@@ -160,8 +160,9 @@ def test_matching_live_face_is_accepted(client, fake_db, camera):
     ids=["face-mismatch", "liveness-fail"],
 )
 def test_failed_factor_is_flagged_by_default_and_rejected_when_enforcing(
-    client, fake_db, camera, monkeypatch, score, is_live
+    client, fake_db, camera, monkeypatch, settings_store, score, is_live
 ):
+    settings_store["liveness_threshold"] = "0.6"  # a liveness fail counts only with a cutoff
     fake_db.add_student(enrolled_student())
     camera.sees(score=score, live_score=0.5, is_live=is_live)
 
@@ -172,6 +173,21 @@ def test_failed_factor_is_flagged_by_default_and_rejected_when_enforcing(
 
     # Rejected taps are still stored for audit.
     assert [row["status"] for row in fake_db.logs] == [decision.FLAGGED, decision.REJECTED]
+
+
+def test_a_liveness_fail_with_no_cutoff_set_never_counts_against_a_tap(
+    client, fake_db, camera, monkeypatch, settings_store
+):
+    monkeypatch.setattr(liveness, "LIVENESS_THRESHOLD", None)
+    monkeypatch.setattr(decision, "ENFORCE_2FA", True)
+    fake_db.add_student(enrolled_student())
+    camera.sees(score=0.86, live_score=0.2, is_live=False)
+
+    log = post_tap(client).json()["log"]
+
+    assert log["status"] == decision.ACCEPTED
+    assert (log["liveness_score"], log["liveness_pass"]) == (0.2, False)  # still recorded
+    assert fake_db.reviews == []
 
 
 def test_score_exactly_at_threshold_is_a_match(client, fake_db, camera):
@@ -365,7 +381,10 @@ def test_operator_token_guards_api_but_not_tap_or_health(client, fake_db, backen
 # --- review queue: a tap that failed a check is put in front of an operator ----------
 
 
-def test_flagged_tap_is_queued_for_review_with_the_reason(client, fake_db, camera):
+def test_flagged_tap_is_queued_for_review_with_the_reason(
+    client, fake_db, camera, settings_store
+):
+    settings_store["liveness_threshold"] = "0.6"
     fake_db.add_student(enrolled_student())
     camera.sees(score=0.018, live_score=0.1, is_live=False)
 
@@ -382,7 +401,10 @@ def test_flagged_tap_is_queued_for_review_with_the_reason(client, fake_db, camer
     ]
 
 
-def test_rejected_tap_is_queued_for_review(client, fake_db, camera, monkeypatch):
+def test_rejected_tap_is_queued_for_review(
+    client, fake_db, camera, monkeypatch, settings_store
+):
+    settings_store["liveness_threshold"] = "0.6"
     monkeypatch.setattr(decision, "ENFORCE_2FA", True)
     fake_db.add_student(enrolled_student())
     camera.sees(score=0.86, live_score=0.1, is_live=False)
