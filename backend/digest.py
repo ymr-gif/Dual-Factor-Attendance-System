@@ -50,7 +50,7 @@ def _digest_body(student_name: str, student_id: str, sessions: list[dict],
             lines.append("  LATE (after cutoff)")
             lines.append("")
 
-    lines.append("— nfc-scan attendance system")
+    lines.append("— S.A.F.E. attendance system")
     return "\n".join(lines)
 
 

@@ -125,7 +125,7 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <h1 style={{ margin: 0, fontSize: 20 }}>nfc-scan</h1>
+        <h1 style={{ margin: 0, fontSize: 20 }}>S.A.F.E.</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {health && (
             <span
