@@ -39,6 +39,7 @@ order they happened to appear.
 | Card and face belong to the same student | `accepted` | Yes |
 | The face does not match the card | `mismatch` | No, goes to review |
 | The face matches, but liveness scores below the cutoff | `spoof` | No, goes to review |
+| The face matches, the liveness check fails, and no cutoff is set | `flagged` | Yes, and goes to review |
 | Card tapped, no face shown | `no_face` | No, goes to review |
 | Face seen, no card tapped | `tailgating` | No, goes to review |
 | Camera was down during the tap | `unverified` | No, goes to review |
@@ -82,7 +83,7 @@ The score is separate from the decision, so the strictness can change without to
 - **Look before choosing.** The Calibration panel shows how the logged scores are spread, and
   `python -m backend.calibrate` prints the same data in a terminal.
 - **Start safely.** With no cutoff set, which is the default, scores are recorded but never block
-  anyone.
+  anyone. A failed check still counts, and goes to review.
 
 ![The Settings page: a histogram of liveness scores above the cutoff control](docs/assets/screenshot-tuning.png)
 
@@ -242,7 +243,7 @@ With no camera and no enrolled face, the tap is logged as `unverified`.
 | `PERCEPTION_ENABLED` | `false` in code, `true` in `.env.example` | Continuous camera pipeline and matcher, instead of a few frames per tap |
 | `FACE_THRESHOLD` | `0.5` | How similar a face must be to match |
 | `LIVENESS_ENABLED` | `true` | Run the liveness models |
-| `LIVENESS_THRESHOLD` | unset | Liveness cutoff. Unset means scores are recorded only |
+| `LIVENESS_THRESHOLD` | unset | Liveness cutoff. Unset, a failed check still counts but goes to review |
 | `ENFORCE_2FA` | `false` | Reject a failed factor instead of flagging it. Used only with the pipeline off |
 | `FACE_CONSENT_REQUIRED` | `false` | No enrollment or face check without recorded consent |
 | `NOTIFY_EMAIL_ENABLED` | `false` | Email guardians. Needs the `SMTP_*` settings |
