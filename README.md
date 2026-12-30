@@ -20,10 +20,11 @@ computer vision models, Postgres and a React operator console.
 | **AI and vision** | InsightFace `buffalo_l` face recognition, MiniFASNet passive liveness, ONNX Runtime, OpenCV |
 | **Backend** | Python, FastAPI, WebSockets, Postgres 16 with pgvector |
 | **Frontend** | React, TypeScript, Vite |
-| **Hardware** | Arduino Uno, RC522 NFC reader, USB webcam |
+| **Hardware** | Arduino Uno, RC522 NFC reader, USB webcam, Acer Nitro 5 laptop |
 | **Delivery** | Docker Compose, systemd and launchd services, GitHub Actions |
 
-**Jump to:** [Live authentication](#live-authentication) ·
+**Jump to:** [My role](#my-role) ·
+[Live authentication](#live-authentication) ·
 [Passive AI](#passive-ai-integration) · [Operator console](#operator-console) ·
 [Architecture](#architecture) · [Status and limits](#status-and-limits) · [Run it](#run-it)
 
@@ -58,15 +59,22 @@ mode adds the status `rejected`, explained in
 
 ## My role
 
-**[FILL: team size, and which parts you designed and built yourself]**
+We were a research group of four.
 
-**[FILL: how you used AI coding tools, and what you checked yourself]**
+- **Me:** I wired the RC522 card reader to the Arduino and the laptop, wrote the Arduino code that
+  reads a card's number so it can be matched to a student, and led security, tuning and testing.
+- **Claude, an AI coding tool:** wrote most of the application code, including the interface, the
+  database and the face matching. I double-checked what it built. The face and liveness models are
+  pretrained; we did not train them.
+- **Teammates:** the 3D-printed laptop shell and the look of the setup, marketing, presenting,
+  finding pilot testers, and talking with staff, teachers, parents and students. One teammate also
+  wrote code here: camera and reader detection, matching and setup fixes.
 
-**[FILL: one hard problem you solved, and how you know it works]**
-
-## Demo
-
-**[FILL: link to the demo video]**
+**Hardest problem:** tuning the live-person check so real students pass while photos and phone
+screens do not. Before the pilot, most of 102 logged scores sat between 0.9 and 1.0, with a second
+group below 0.1, so I set the cutoff at 0.35. Those scores were unlabeled, so this is not a
+calibration and there is no measured catch rate yet. A face with no card tap is logged as
+`tailgating` and goes to review.
 
 ## Passive AI integration
 
@@ -175,6 +183,8 @@ separate repository.
 **Checked on real hardware**
 
 - The full path from card tap to logged verdict.
+- A pilot at our school on 19 November 2026, with guardian messages by email. 30 people answered
+  the pilot questionnaire.
 - Face match with one enrolled student: 0.86 for the right person, 0.018 for someone else, against
   a cutoff of 0.5 ([record](docs/face-verification.md#verification-record)). That shows it works;
   it is not an accuracy study.
