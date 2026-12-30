@@ -11,6 +11,7 @@ venv/
 env/
 
 backend/failed_taps.jsonl
+backend/failed_taps.jsonl.bad
 *.log
 
 # Weights are fetched in the Dockerfile, not copied from context.

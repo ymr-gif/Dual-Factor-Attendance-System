@@ -66,7 +66,8 @@ def scrub_failed_taps(uid: str | None, path: str | None = None) -> int:
     if not uid or not os.path.exists(path):
         return 0
     kept, dropped = [], 0
-    with open(path) as f:
+    # surrogateescape + newline="": damaged bytes are read and written back unchanged.
+    with open(path, errors="surrogateescape", newline="") as f:
         for line in f:
             try:
                 queued = str(json.loads(line).get("uid", "")).strip().upper()
@@ -79,7 +80,7 @@ def scrub_failed_taps(uid: str | None, path: str | None = None) -> int:
                 kept.append(line)
     if dropped:
         tmp = path + ".tmp"
-        with open(tmp, "w") as f:
+        with open(tmp, "w", errors="surrogateescape", newline="") as f:
             f.writelines(kept)
         os.replace(tmp, path)
     return dropped
@@ -94,7 +95,11 @@ def erase_student(student_id: str, actor: str | None = None) -> dict:
     uid = counts.pop("uid", None)
     old_uids = counts.pop("old_uids", [])
     try:
-        counts["queued_taps"] = sum(scrub_failed_taps(u) for u in [uid, *old_uids])
+        # ".bad" is where the reader keeps the lines it could not read.
+        counts["queued_taps"] = sum(
+            scrub_failed_taps(u, p)
+            for p in (FAILED_TAPS_QUEUE, FAILED_TAPS_QUEUE + ".bad")
+            for u in [uid, *old_uids])
     except OSError as e:
         print(f"erase: failed-tap queue not cleaned: {type(e).__name__}")
         counts["queued_taps"] = None

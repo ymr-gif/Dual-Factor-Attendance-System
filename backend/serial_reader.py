@@ -32,22 +32,41 @@ def queue_failed_tap(uid: str):
         f.write(json.dumps({"uid": uid, "queued_at": time.time()}) + "\n")
 
 
+def _queued_uid(line: bytes) -> str | None:
+    """The card UID in one saved line, or None if the line is damaged."""
+    try:
+        uid = json.loads(line.decode())["uid"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return uid if isinstance(uid, str) and uid else None
+
+
 def flush_queue():
     if not os.path.exists(QUEUE_PATH):
         return
-    with open(QUEUE_PATH) as f:
-        lines = [l for l in f.readlines() if l.strip()]
+    # Bytes, so a damaged line (e.g. power cut mid-write) is kept exactly as found.
+    with open(QUEUE_PATH, "rb") as f:
+        lines = [l.rstrip(b"\r\n") + b"\n" for l in f if l.strip()]
     if not lines:
         return
-    remaining = []
+    remaining, bad = [], []
     for line in lines:
-        entry = json.loads(line)
-        if not post_tap(entry["uid"]):
+        uid = _queued_uid(line)
+        if uid is None:
+            bad.append(line)
+        elif not post_tap(uid):
             remaining.append(line)
-    with open(QUEUE_PATH, "w") as f:
+    if bad:
+        # Saved before the queue is rewritten, so the line is never only in memory.
+        with open(QUEUE_PATH + ".bad", "ab") as f:
+            f.writelines(bad)
+        print(f"warning: skipped {len(bad)} bad line(s) in the saved-tap file, "
+              f"copy kept in {QUEUE_PATH}.bad")
+    with open(QUEUE_PATH, "wb") as f:
         f.writelines(remaining)
-    if len(remaining) < len(lines):
-        print(f"flushed {len(lines) - len(remaining)} queued tap(s), {len(remaining)} still pending")
+    sent = len(lines) - len(bad) - len(remaining)
+    if sent:
+        print(f"flushed {sent} queued tap(s), {len(remaining)} still pending")
 
 
 def open_serial():

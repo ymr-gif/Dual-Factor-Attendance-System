@@ -97,6 +97,24 @@ def test_a_queue_with_no_hit_is_left_untouched(tmp_path):
     assert os.stat(path).st_mtime_ns == before
 
 
+def test_erase_also_cleans_the_copy_of_damaged_lines(monkeypatch, tmp_path):
+    """The reader moves lines it cannot read to `.bad`; they can still hold the UID."""
+    path = queue(tmp_path, [json.dumps({"uid": UID, "queued_at": 1.0})])
+    other = b"\xff\xfe not text\r\n"  # not the erased card: kept byte for byte
+    (tmp_path / "failed_taps.jsonl.bad").write_bytes(
+        b'{"uid": "' + UID.encode() + b'", "queued_at"\n' + other)
+    monkeypatch.setattr(privacy, "FAILED_TAPS_QUEUE", path)
+    monkeypatch.setattr(
+        db, "delete_student",
+        lambda student_id, actor=None: {"students": 1, "uid": UID},
+    )
+
+    counts = privacy.erase_student(SID)
+
+    assert counts["queued_taps"] == 2
+    assert (tmp_path / "failed_taps.jsonl.bad").read_bytes() == other
+
+
 def test_a_queue_that_cannot_be_cleaned_is_reported_not_hidden(monkeypatch):
     monkeypatch.setattr(
         db, "delete_student",
