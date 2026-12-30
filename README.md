@@ -15,7 +15,7 @@ extra: no blinking, no turning, no second device.
 This is a working research prototype, built end to end: Arduino firmware, a FastAPI backend,
 computer vision models, Postgres and a React operator console.
 
-| | |
+| Area | Built with |
 |---|---|
 | **AI and vision** | InsightFace `buffalo_l` face recognition, MiniFASNet passive liveness, ONNX Runtime, OpenCV |
 | **Backend** | Python, FastAPI, WebSockets, Postgres 16 with pgvector |
