@@ -75,7 +75,7 @@ is `TAP_COOLDOWN_SEC`; recognition-backpressure bound is `MAX_FACE_BUFFER` drop-
 | No camera at startup | Card-only log, `status=unverified`, notify warns | Existing fail-open. |
 | **Camera dies mid-shift** | Card-only, `status=unverified` (**not** `present`) + **loud operator alert** | **Decision**: degraded mode must be visible — silent fallback = buddy-punch window. |
 | Perception process crash | Same as camera-dead + auto-restart (systemd) | Bounded restart loop. |
-| Postgres unreachable | Reader queues taps it cannot deliver (`failed_taps.jsonl`); the matcher keeps unsaved verdicts in memory and retries | No local roster cache. A backend restart drops unsaved verdicts. |
+| Postgres unreachable | `/tap` fails; the reader saves the tap (`failed_taps.jsonl`) and sends it again when the next card is tapped. A tap already waiting for its face keeps its verdict in memory and retries | No local roster cache. A backend restart drops unsaved verdicts. |
 | Liveness check cannot run (model files, model error) | A matched face is counted, `status=flagged`, and goes to review | Never silent. Liveness switched off on purpose flags nothing. |
 | Recognition backpressure (faces > throughput) | **Bounded** queue, drop oldest frames, keep newest face per track | Never grow memory unbounded. |
 | Duplicate/held-card reads | Debounce within `TAP_COOLDOWN_SEC` | See `backend/matcher.py`. |

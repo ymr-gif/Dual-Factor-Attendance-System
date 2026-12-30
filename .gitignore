@@ -13,6 +13,7 @@ env/
 
 # Local runtime state
 backend/failed_taps.jsonl
+backend/failed_taps.jsonl.bad
 *.log
 *.launchd.log
 
