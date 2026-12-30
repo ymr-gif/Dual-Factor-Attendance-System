@@ -36,6 +36,9 @@ MODELS = [
 _INPUT_SIZE = 80
 _LIVE_IDX = 1  # output softmax classes: [spoof, live, spoof], as in Silent-Face's test.py
 
+# Review reason when a face matched but assess() gave no answer.
+NOT_RUN_REASON = "liveness check could not run"
+
 _sessions = None
 
 # The Settings page saves `liveness_threshold`; it is read at most every few seconds.

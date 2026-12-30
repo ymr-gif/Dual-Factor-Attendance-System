@@ -247,3 +247,19 @@ def test_a_verdict_that_keeps_failing_does_not_hold_back_the_others():
 
     m.resolve(now=WINDOW + matcher_mod.SAVE_RETRY_SEC)
     assert tried == ["AAAA", "BBBB", "AAAA"]
+
+
+def test_a_matched_face_with_no_liveness_result_is_counted_but_flagged(monkeypatch):
+    m, _ = build()
+    monkeypatch.setattr(m, "_assign", lambda taps, faces: {0: 0})
+    monkeypatch.setattr(matcher_mod.face, "cosine", lambda a, b: 0.86)
+    monkeypatch.setattr(matcher_mod.liveness, "LIVENESS_ENABLED", True)
+    tap(m)
+    m.on_face({"track_id": 7, "embedding": [0.1, 0.2, 0.3], "is_live": None, "ts": 1.0})
+
+    outcomes = m.resolve(now=WINDOW)
+
+    assert statuses(outcomes) == [decision.FLAGGED]
+    assert outcomes[0]["reason"] == "liveness check could not run"
+    assert decision.counts_as_present(decision.FLAGGED)
+    assert decision.needs_review(decision.FLAGGED)

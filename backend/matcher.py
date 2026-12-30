@@ -428,10 +428,15 @@ class Matcher:
         }
 
     def _present(self, t, f, sim):
-        o = self._base(t.uid, t.student_id, t.student, decision.ACCEPTED, method="nfc+face")
+        # No answer from the live-person check (model files, camera or model error):
+        # the tap still counts, but it is flagged so it goes to review.
+        not_run = liveness.enabled() and f.is_live is None
+        status = decision.FLAGGED if not_run else decision.ACCEPTED
+        o = self._base(t.uid, t.student_id, t.student, status, method="nfc+face")
         o.update(
             face_score=sim, face_match=True, liveness_score=f.live_score,
-            liveness_pass=f.is_live, track_id=f.track_id, reason="verified",
+            liveness_pass=f.is_live, track_id=f.track_id,
+            reason=liveness.NOT_RUN_REASON if not_run else "verified",
         )
         return o
 

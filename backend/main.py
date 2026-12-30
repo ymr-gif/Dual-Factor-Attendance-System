@@ -1252,7 +1252,9 @@ def tap(req: TapRequest):
     counted_liveness = liveness_pass
     if liveness_pass is False and not liveness.calibrated():
         counted_liveness = None
-    status = decision.decide(student, face_match, counted_liveness)
+    # On, but no answer (model files or model error): counted, flagged, reviewed.
+    liveness_not_run = face_match is True and liveness.enabled() and liveness_pass is None
+    status = decision.decide(student, face_match, counted_liveness, liveness_not_run=liveness_not_run)
 
     log = db.insert_log(
         uid=uid,
@@ -1269,6 +1271,8 @@ def tap(req: TapRequest):
         failed.append("face below match threshold")
     if counted_liveness is False:
         failed.append("liveness fail")
+    if liveness_not_run:
+        failed.append(liveness.NOT_RUN_REASON)
     if status == decision.UNVERIFIED:
         failed.append("face not checked")
     _queue_review(log, "; ".join(failed) or None)

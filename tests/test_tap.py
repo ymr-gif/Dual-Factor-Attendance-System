@@ -694,3 +694,29 @@ def test_stream_route_carries_the_guard(backend_main):
     route = next(r for r in backend_main.app.routes if getattr(r, "path", "") == "/stream.mjpeg")
 
     assert backend_main.require_stream_access in [d.call for d in route.dependant.dependencies]
+
+
+# --- the live-person check could not run: counted, but never silently -----------------
+
+
+@pytest.mark.parametrize("enforce", [False, True])
+def test_a_liveness_check_that_could_not_run_counts_but_goes_to_review(
+    client, fake_db, camera, monkeypatch, enforce
+):
+    monkeypatch.setattr(decision, "ENFORCE_2FA", enforce)
+    fake_db.add_student(enrolled_student())
+    camera.sees(score=0.86, live_score=None, is_live=None)  # model files, camera or model error
+
+    log = post_tap(client).json()["log"]
+
+    assert log["status"] == decision.FLAGGED
+    assert [r["reason"] for r in fake_db.reviews] == ["liveness check could not run"]
+
+
+def test_liveness_switched_off_on_purpose_flags_nothing(client, fake_db, camera, monkeypatch):
+    monkeypatch.setattr(liveness, "LIVENESS_ENABLED", False)
+    fake_db.add_student(enrolled_student())
+    camera.sees(score=0.86, live_score=None, is_live=None)
+
+    assert post_tap(client).json()["log"]["status"] == decision.ACCEPTED
+    assert fake_db.reviews == []
