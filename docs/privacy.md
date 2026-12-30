@@ -25,8 +25,13 @@ roster and tap APIs strip them; the live boxes stream carries geometry only).
 `FACE_CONSENT_REQUIRED` (env, default **off** for development). When **on**:
 
 - Enrollment refuses unless the student has `face_consent = TRUE`.
-- Face matching / liveness is **skipped** for un-consented students — their taps
-  still log, NFC-only, as `unverified` (never blocked).
+- Face matching / liveness is **skipped** for un-consented students; their taps
+  still log, NFC-only (never blocked).
+  - **Never asked:** `unverified`, not counted as present, sent to review.
+  - **Declined** (consent recorded as off): counted present by the card alone,
+    no face check, no review. A friend could tap that card. This holds even when
+    `FACE_CONSENT_REQUIRED` is off. Record it with **Declined** on the Roster page
+    or `{"granted": false}` on the consent API.
 
 Record consent via CLI (`python -m backend.enroll S001 --consent …`) or API
 (`POST /api/students/{id}/consent {"granted": true}`). Turn the policy **on in

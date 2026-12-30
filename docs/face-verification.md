@@ -45,7 +45,8 @@ warning; it aborts if zero usable shots remain and warns if fewer than 3.
 
 `backend/main.py:tap()`, after UID → student lookup, before logging:
 
-1. Skip entirely unless face match is enabled **and** the student has an enrolled embedding.
+1. A family that declined face checks: log `accepted` on the card alone, no capture. Otherwise skip
+   the face match unless it is enabled **and** the student has an enrolled embedding.
 2. `face.capture_probe()` — grab `CAMERA_PROBE_FRAMES` webcam frames (after warmup). **Detection
    runs on every frame (cheap); recognition runs once, on the largest face that clears
    `MIN_FACE_PX`.** Largest-face rule stops a bystander at the kiosk from hijacking the match,
@@ -54,10 +55,11 @@ warning; it aborts if zero usable shots remain and warns if fewer than 3.
 3. `face_score = cosine(probe, reference)`; `face_match = face_score >= FACE_THRESHOLD`.
 4. Both values written to `attendance_logs` (`face_score REAL`, `face_match BOOLEAN`).
 
-**Fail-open.** No camera, no detected face, or no enrolled reference → `face_score`/`face_match`
-stay NULL and attendance is still logged; `notify` prints a warning (`WARNING: FACE MISMATCH` on a
-false match, `WARNING: face unverified` when an enrolled student produced no usable probe). A strict
-cutoff catches impostors while false rejects only raise a flag — never block attendance.
+**Fail-open logging.** No camera, no detected face, or no enrolled reference: `face_score`/`face_match`
+stay NULL and the tap is still logged, as `unverified`: not counted as present, sent to review. A live
+face with nothing to match is also `unverified`. A matched face whose liveness check could not run is
+counted, `flagged` and reviewed. A false match is flagged (rejected when enforcing). The tap is never
+blocked.
 
 ## Threshold & calibration
 
@@ -158,5 +160,5 @@ Verified live on **2026-07-10** with the attached USB webcam:
 | Enroll S001 (3 live shots) | stored, read back as numpy `(512,)` via `register_vector` |
 | Genuine match | score **0.86**, `face_match=true`, no warning |
 | Impostor (different reference) | score **0.018**, `face_match=false`, `WARNING: FACE MISMATCH`, still logged (fail-open) |
-| No reference / no camera | scores NULL, attendance still logged, no crash |
+| No reference / no camera | scores NULL, attendance still logged, no crash (status is now `unverified`, not counted) |
 | `calibrate.py` | genuine ~0.80–0.86 vs impostor 0.018 — 0.5 threshold sits cleanly in the gap |

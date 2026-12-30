@@ -75,7 +75,8 @@ is `TAP_COOLDOWN_SEC`; recognition-backpressure bound is `MAX_FACE_BUFFER` drop-
 | No camera at startup | Card-only log, `status=unverified`, notify warns | Existing fail-open. |
 | **Camera dies mid-shift** | Card-only, `status=unverified` (**not** `present`) + **loud operator alert** | **Decision**: degraded mode must be visible — silent fallback = buddy-punch window. |
 | Perception process crash | Same as camera-dead + auto-restart (systemd) | Bounded restart loop. |
-| Postgres unreachable | Reader queues taps (`failed_taps.jsonl`); matcher retries; local roster cache verifies | Extends existing queue (Backbone Step 22). |
+| Postgres unreachable | Reader queues taps it cannot deliver (`failed_taps.jsonl`); the matcher keeps unsaved verdicts in memory and retries | No local roster cache. A backend restart drops unsaved verdicts. |
+| Liveness check cannot run (model files, model error) | A matched face is counted, `status=flagged`, and goes to review | Never silent. Liveness switched off on purpose flags nothing. |
 | Recognition backpressure (faces > throughput) | **Bounded** queue, drop oldest frames, keep newest face per track | Never grow memory unbounded. |
 | Duplicate/held-card reads | Debounce within `TAP_COOLDOWN_SEC` | See `backend/matcher.py`. |
 | Tap, no matching face in window | `flagged: no-face` → review queue | Student pulled aside. |
@@ -148,7 +149,10 @@ Goal: capture the strengths, cut the cons to the floor.
   and similar. Guardian **consent is typically mandatory and revocable** → consent is a **hard gate**
   on enrollment + matching (Backbone Step 20), not optional. A **DPIA** is expected.
 - **Non-biometric fallback required.** Guardians who decline face processing must still get their
-  child marked present by card alone (`FACE_MATCH_ENABLED` per-student, not just global).
+  child marked present by card alone. Built: a recorded refusal (consent off, with the time of the
+  answer) counts the card alone and runs no face check. A friend can tap such a card; that risk was
+  accepted (30 Dec 2026). A student whose family was never asked, or who has no saved face, is
+  `unverified` and not counted.
 - **Bias.** Recognition error is higher and uneven for children and across skin tones. → measure
   per-group error (§8); don't ship a single global threshold as "fair".
 - **Model license.** InsightFace `buffalo_l` pretrained pack is **non-commercial research** (see
@@ -183,18 +187,7 @@ Security: embedding theft · stream auth/TLS · token rotation · audit tamper.
 6. Camera-dead degraded mode: log as `unverified` (recommended) vs block taps entirely?
    **Settled 16 Nov 2026 (PC-027, option b): `unverified` does not count.** It sends the
    guardian nothing and goes to the review queue; an operator override counts it, and the
-   guard writes the entry in the logbook. The notes below are the state before that.
-   - *What the code does now.* A tap whose window saw no camera frame is logged `unverified`,
-     an `[ALERT]` line is printed and the tap is queued for review. `unverified` counts as
-     present (`decision.counts_as_present`), so the student is counted on the card alone. This
-     keeps the outcome a dead camera had before the status was wired into the count. It was
-     done to avoid changing that outcome by accident, not to answer this question.
-   - *Why it is not settled.* The table in section 4 says `unverified` "(not `present`)", which
-     can be read as "do not count", while `decision.py` says `unverified` counts. And whoever
-     can unplug the camera is counted without a face check until an operator reads the queue.
-   - *The options.* (a) Keep counting, flagged for review. (b) Never count without an operator
-     override, which turns one camera fault into a manual override for every student that
-     morning. (c) Follow `ENFORCE_2FA`: count while it is off, do not count while it is on.
-     Today that switch is not read at all when perception is on.
-   - *Where the change would go.* `Matcher._unwatched` in `backend/matcher.py` picks the status
-     for such a tap. `no_face` already means "not counted, reviewed, overridable".
+   guard writes the entry in the logbook. A tap whose window saw no camera frame is
+   `unverified` for this reason (`Matcher._unwatched` in `backend/matcher.py`). A face that
+   matched but whose liveness check could not run is different: it counts, as `flagged`, and
+   goes to the review queue.
