@@ -201,6 +201,31 @@ def test_a_verdict_the_database_refused_is_saved_once_it_is_back(
     assert before <= saved_times[0] <= after  # the time of the tap, not of the retry
 
 
+def test_a_verdict_the_database_will_never_accept_is_not_retried(
+    client, backend_main, monkeypatch
+):
+    class Refused(Exception):
+        pgcode = "23503"  # foreign key violation: the student was erased meanwhile
+
+    errors = [ConnectionError("database down"), Refused()]
+    calls = []
+
+    def insert_log(**row):
+        calls.append(row["student_id"])
+        raise errors[min(len(calls), len(errors)) - 1]
+
+    monkeypatch.setattr(db, "insert_log", insert_log)
+    m = matcher_mod.Matcher(
+        window=WINDOW, outcome_sink=backend_main._write_outcome, clock=lambda: 0.0
+    )
+    m.add_tap("C3BE343A", "S001", [1.0, 0.0], student=STUDENT, ts=0.0)
+
+    for i in range(4):
+        m.resolve(now=WINDOW + 60 * i)
+
+    assert calls == ["S001", "S001"]  # tried, retried once, then dropped
+
+
 def test_a_verdict_that_keeps_failing_does_not_hold_back_the_others():
     tried = []
 

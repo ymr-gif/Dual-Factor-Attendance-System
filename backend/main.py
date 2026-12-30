@@ -216,8 +216,12 @@ def _write_outcome(o):
             ts=o.get("ts"),
         )
     except Exception as e:
+        # SQLSTATE class 22 (bad data) or 23 (constraint): the database refuses this row
+        # for good, for example after the student was erased. Do not keep it for a retry.
+        if str(getattr(e, "pgcode", None) or "")[:2] in ("22", "23"):
+            raise
         o.setdefault("ts", datetime.now(timezone.utc))
-        raise matcher_mod.OutcomeNotSaved(str(e)) from e
+        raise matcher_mod.OutcomeNotSaved(type(e).__name__) from e
     camera_down = bool(o.get("camera_down"))
     if camera_down:
         # design-notes: the degraded mode must be visible, never a silent fallback.
