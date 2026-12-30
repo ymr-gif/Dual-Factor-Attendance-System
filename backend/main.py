@@ -218,8 +218,12 @@ def _write_outcome(o):
     except Exception as e:
         # SQLSTATE class 22 (bad data) or 23 (constraint): the database refuses this row
         # for good, for example after the student was erased. Do not keep it for a retry.
-        if str(getattr(e, "pgcode", None) or "")[:2] in ("22", "23"):
-            raise
+        # The database message names the student, so only the type and code go on.
+        code = str(getattr(e, "pgcode", None) or "")
+        if code[:2] in ("22", "23"):
+            raise RuntimeError(
+                f"verdict refused by the database: {type(e).__name__} ({code})"
+            ) from None
         o.setdefault("ts", datetime.now(timezone.utc))
         raise matcher_mod.OutcomeNotSaved(type(e).__name__) from e
     camera_down = bool(o.get("camera_down"))

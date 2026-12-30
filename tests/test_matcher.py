@@ -202,12 +202,13 @@ def test_a_verdict_the_database_refused_is_saved_once_it_is_back(
 
 
 def test_a_verdict_the_database_will_never_accept_is_not_retried(
-    client, backend_main, monkeypatch
+    client, backend_main, monkeypatch, capsys
 ):
     class Refused(Exception):
         pgcode = "23503"  # foreign key violation: the student was erased meanwhile
 
-    errors = [ConnectionError("database down"), Refused()]
+    detail = "Key (student_id)=(S001) is not present"  # what Postgres would say
+    errors = [ConnectionError("database down"), Refused(detail)]
     calls = []
 
     def insert_log(**row):
@@ -224,6 +225,9 @@ def test_a_verdict_the_database_will_never_accept_is_not_retried(
         m.resolve(now=WINDOW + 60 * i)
 
     assert calls == ["S001", "S001"]  # tried, retried once, then dropped
+    printed = capsys.readouterr().out
+    assert "23503" in printed
+    assert detail not in printed  # the database message names the student
 
 
 def test_a_verdict_that_keeps_failing_does_not_hold_back_the_others():
