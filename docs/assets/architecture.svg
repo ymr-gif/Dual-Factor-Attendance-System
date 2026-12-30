@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="t d" font-family="ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<title id="t">How a card tap and a camera frame become one logged verdict</title>
+<desc id="d">An NFC card is read by an RC522 and Arduino Uno, then goes over USB serial to the serial reader, which posts it to the FastAPI backend. The webcam feeds the perception loop, which detects, tracks, recognizes and checks liveness. The tap-to-face matcher joins the two, saves to Postgres with pgvector, updates the React console over WebSocket, and queues the guardian message.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6ea8fe"/></marker></defs>
+<rect width="960" height="440" rx="16" fill="#0f1727"/>
+<g fill="#17233a" stroke="#22314d" stroke-width="2">
+<rect x="24" y="36" width="140" height="76" rx="38"/>
+<rect x="208" y="36" width="170" height="76" rx="10"/>
+<rect x="490" y="36" width="150" height="76" rx="10"/>
+<rect x="756" y="36" width="180" height="76" rx="10"/>
+<rect x="24" y="180" width="140" height="84" rx="42"/>
+<rect x="208" y="180" width="432" height="84" rx="10"/>
+<rect x="756" y="180" width="180" height="84" rx="10" stroke="#3ddc97"/>
+<rect x="262" y="346" width="200" height="70" rx="10"/>
+<rect x="494" y="346" width="200" height="70" rx="10"/>
+<rect x="726" y="346" width="210" height="70" rx="10"/>
+</g>
+<g stroke="#6ea8fe" stroke-width="2" fill="none" marker-end="url(#a)">
+<path d="M164 74H206"/>
+<path d="M378 74H488"/>
+<path d="M640 74H754"/>
+<path d="M164 222H206"/>
+<path d="M640 222H754"/>
+<path d="M846 112V178"/>
+<path d="M846 264V344"/>
+<path d="M846 308H362V344"/>
+<path d="M846 308H594V344"/>
+</g>
+<g fill="#f2f6ff" font-size="19" font-weight="600" text-anchor="middle">
+<text x="94" y="81">NFC card</text>
+<text x="293" y="69">RC522 +</text>
+<text x="293" y="93">Arduino Uno</text>
+<text x="565" y="81">Serial reader</text>
+<text x="846" y="69">FastAPI</text>
+<text x="846" y="93">backend</text>
+<text x="94" y="229">Webcam</text>
+<text x="424" y="215">Perception loop</text>
+<text x="846" y="215">Tap-to-face</text>
+<text x="846" y="240">matcher</text>
+<text x="362" y="377">Postgres</text>
+<text x="594" y="377">React console</text>
+<text x="831" y="377">Guardian message</text>
+<text x="831" y="401">queue</text>
+</g>
+<g fill="#a9b8d2" font-size="16" text-anchor="middle">
+<text x="433" y="64">USB serial</text>
+<text x="697" y="64">POST /tap</text>
+<text x="424" y="243">detect, track, recognize, liveness</text>
+<text x="362" y="401">+ pgvector</text>
+<text x="594" y="401">over WebSocket</text>
+</g>
+</svg>

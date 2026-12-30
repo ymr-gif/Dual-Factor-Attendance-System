@@ -130,18 +130,7 @@ daily summaries, check-in and check-out sessions, a kiosk screen and the audit l
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  card([NFC card]) --> uno[RC522 + Arduino Uno]
-  uno -- USB serial --> reader[Serial reader]
-  reader -- POST /tap --> api[FastAPI backend]
-  cam([Webcam]) --> per[Perception loop<br/>detect, track, recognize, liveness]
-  api --> match[Tap-to-face matcher]
-  per --> match
-  match --> db[(Postgres + pgvector)]
-  match -- WebSocket --> ui[React console]
-  match --> mail[Guardian message queue]
-```
+![Architecture: the card tap and the camera frames meet in the matcher, which writes the verdict to the database, the console and the guardian message queue](docs/assets/architecture.svg)
 
 Some decisions behind it:
 
